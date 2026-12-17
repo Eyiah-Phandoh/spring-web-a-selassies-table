@@ -1,6 +1,6 @@
 # Test note
 
-Run everything with `mvn test`. There are 139 tests, including the 13 that came with the
+Run everything with `mvn test`. There are 137 tests, including the 13 that came with the
 starter, which are unchanged.
 
 ## What is covered
@@ -12,8 +12,7 @@ starter, which are unchanged.
 | `ReserveTableApiTest` | The reserve route: `201`, replay, and each `400`, `404`, `409` and `422` with its code |
 | `ReserveTableServiceTest` | Every retry rule, including expiry, cancellation and a failed save |
 | `ReserveTableRetryHttpTest` | The same request sent twice at once over real HTTP makes one booking |
-| `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and the old routes refusing a clash when the setting is on |
-| `OldRouteDoubleBookingTest` | With the setting off, the old routes book as before and log it, and the new route still refuses |
+| `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and old and new routes refusing a table taken through the other |
 | `ReservationHistoryApiTest` | A changed and cancelled booking can be reconstructed |
 | `AvailabilityApiTest` | The list agrees with what can actually be reserved |
 | `IdempotencyKeyCleanupTest` | Expired keys are deleted on schedule |
@@ -26,8 +25,7 @@ starter, which are unchanged.
 - **At the same moment:** two threads send the same key. One books and the other gets the
   replay, over 200 rounds in the service and 20 over HTTP.
 - **Different keys, same slot, same moment:** one booking and one clash, over 200 rounds.
-- **An old `PUT` and a new `POST`, same slot, same moment:** one winner, over 200 rounds. This is
-  with `reservations.refuse-clashes-on-old-routes` on; with it off, the `PUT` may double-book.
+- **An old `PUT` and a new `POST`, same slot, same moment:** one winner, over 200 rounds.
 
 These tests could pass by luck, so the lock was removed in a scratch copy as a check. The
 service-level ones failed in every one of three runs. That check was manual and is not part of

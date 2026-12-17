@@ -44,9 +44,8 @@ public class OpenApiConfig {
                         + "overlapping seating. Choose another table or time. `BOOKING_CANCELLED`: an earlier request with "
                         + "this key made a reservation that has since been cancelled. Use a new key to book again.",
                         ref(API_ERROR)))
-                .addResponses("TableTakenIfRefused", error("`TABLE_TAKEN`: the table is already reserved for an overlapping seating. Returned "
-                        + "only when `reservations.refuse-clashes-on-old-routes` is on. It is off by default, and the "
-                        + "table is then double-booked.", ref(API_ERROR)))
+                .addResponses("TableTaken", error("`TABLE_TAKEN`: the table is already reserved for an overlapping seating. "
+                        + "Choose another table or time.", ref(API_ERROR)))
                 .addResponses("Unprocessable", error("`PARTY_TOO_LARGE`: the party is larger than the table. "
                         + "`KEY_REUSED`: the key was already used for a different request.", ref(API_ERROR)));
         return new OpenAPI()

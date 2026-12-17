@@ -217,7 +217,7 @@ class ReserveTableServiceTest {
 
     private ReservationService serviceIn(String zone) {
         return new ReservationService(reservations, new DiningTableRepository(), new IdempotencyRepository(), clock,
-                new ReservationProperties(Duration.ofHours(2), ZoneId.of(zone), Duration.ofHours(24), false));
+                new ReservationProperties(Duration.ofHours(2), ZoneId.of(zone), Duration.ofHours(24)));
     }
 
     private static ReserveTableRequest request(LocalDate date, String time, int partySize) {

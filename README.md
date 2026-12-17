@@ -45,9 +45,8 @@ The interactive API page is at `http://localhost:8080/swagger-ui.html`.
 | PUT | `/api/reservations/{id}` | Change a reservation |
 | DELETE | `/api/reservations/{id}` | Cancel a reservation |
 
-Routes in bold are new. The others work as before, which means that the old `POST` and `PUT`
-can still double-book. Switch on `reservations.refuse-clashes-on-old-routes` to make them return
-`409` instead. The [migration plan](docs/design-rationale.md#migration-plan) says when.
+Routes in bold are new. The others work as before, with one addition: the old `POST` and `PUT`
+now return `409` when the table is taken, where they used to double-book.
 
 ## Reserving a table
 
@@ -127,7 +126,6 @@ In `src/main/resources/application.properties`:
 | `reservations.time-zone` | `Africa/Accra` | Decides whether a time is in the past |
 | `reservations.key-lifetime` | `24h` | How long a retry is recognised |
 | `reservations.key-cleanup-interval` | `1h` | How often expired keys are deleted |
-| `reservations.refuse-clashes-on-old-routes` | `false` | Whether the old `POST` and `PUT` refuse a taken table with `409`, or double-book and log a warning |
 
 ## After changing the API
 

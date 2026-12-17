@@ -12,11 +12,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.LocalDate;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// What the booking app sees on the existing routes when a table is taken, once refusing clashes is switched on.
-@SpringBootTest(properties = "reservations.refuse-clashes-on-old-routes=true")
+// What the booking app sees on the existing routes when a table is taken.
+@SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ReservationConflictApiTest {
@@ -78,6 +80,28 @@ class ReservationConflictApiTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[1].action").value("CANCELLED"));
         send(post("/api/reservations")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void oldAndNewRoutesRefuseATableTakenThroughTheOther() throws Exception {
+        String day = LocalDate.now().plusDays(30).toString();
+        String other = LocalDate.now().plusDays(60).toString();
+
+        reserve("route-test-a", day).andExpect(status().isCreated());
+        oldCreate(day).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TABLE_TAKEN"));
+
+        oldCreate(other).andExpect(status().isCreated());
+        reserve("route-test-b", other).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TABLE_TAKEN"));
+    }
+
+    private ResultActions oldCreate(String day) throws Exception {
+        return mockMvc.perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON)
+                .content(CLASHING_BODY.replace("2026-12-12", day)));
+    }
+
+    private ResultActions reserve(String key, String day) throws Exception {
+        return mockMvc.perform(post("/api/tables/2/reservations").header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(CLASHING_BODY.replace("2026-12-12", day)));
     }
 
     @Test

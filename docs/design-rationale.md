@@ -69,28 +69,18 @@ the old one still cuts `2.7` to 2, because changing that could break the booking
 Routes, requests and success responses are unchanged, and `LegacyContractTest` pins the details
 the original tests did not check.
 
-Double-booking is the one behaviour of theirs that the owner wants gone. Refusing it would
-change what the booking app sees, so it is a setting,
-`reservations.refuse-clashes-on-old-routes`, which is off until the app is ready.
+There is one deliberate change: the old `POST` and `PUT` return `409` `TABLE_TAKEN` instead of
+double-booking. Double bookings are the problem the owner asked to have solved, and the new
+route's promise would be empty if an old one could still book over it.
 
-**What that costs:** while it is off, the old `POST` and `PUT` can still double-book, even over
-a reservation made through the new route. The new route itself never books over anything.
+**What the booking app will notice:** a `409` where it used to get a success, and only when the
+table really is taken. It should show that as "table taken". The app already has to handle
+refusals, since these routes return `400` and `404` today. A retry through the old `POST` also
+gets `409`, because that route takes no key, so moving the app to the new route is what gives
+diners their confirmation back.
 
 Old routes keep their looser rules, such as accepting a party larger than the table. The
 booking app may rely on them, and changing them was not asked for.
-
-### Migration plan
-
-1. **Release with the setting off.** The booking app notices nothing.
-2. **Move the app to the new route.** Its retries are then recognised straight away.
-3. **Watch the log.** Each double booking through an old route is a warning with the table,
-   time and reservation ids, and no guest details.
-4. **Sort out any double bookings that remain.** Once the setting is on, editing one of them
-   through the old `PUT` returns `409`.
-5. **Switch the setting on** when the warnings have stopped. Nothing can double-book from then on.
-6. **Retire the old `POST`** once nothing calls it. `GET`, `PUT` and `DELETE` stay.
-
-If step 5 causes trouble, switching the setting off and restarting undoes it.
 
 ## History
 
@@ -132,7 +122,6 @@ a table can be taken a moment later, and only the `POST` decides.
 
 ## Known limits
 
-- **The old routes can double-book until the setting is switched on.** See the migration plan.
 - **Storage is in memory,** as in the starter. A restart loses bookings, history and keys, so
   the owner's "history is never lost" holds only while the app runs. Going live needs a
   database.
