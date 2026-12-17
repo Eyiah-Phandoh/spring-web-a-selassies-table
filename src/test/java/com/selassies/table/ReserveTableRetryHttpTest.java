@@ -16,9 +16,13 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // The owner's problem end to end: the app times out and sends the same reservation again over the network.
+// A few rounds are enough here, because ReserveTableServiceTest runs the same race many more times.
+// The context is discarded afterwards so that LegacyContractTest, which is configured alike, starts clean.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext
 class ReserveTableRetryHttpTest {
+
+    private static final int ROUNDS = 5;
 
     @LocalServerPort
     private int port;
@@ -26,7 +30,8 @@ class ReserveTableRetryHttpTest {
     @Test
     void sameRequestSentTwiceAtOnceMakesOneReservation() throws Exception {
         LocalDate firstDay = LocalDate.now().plusDays(30);
-        for (int round = 0; round < 20; round++) {
+        for (int round = 0; round < ROUNDS; round++) {
+            // Each round has its own date and key, so nothing from an earlier one can affect it.
             String day = firstDay.plusDays(round).toString();
             String key = "retry-test-" + round;
 

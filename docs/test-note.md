@@ -1,6 +1,6 @@
 # Test note
 
-Run everything with `mvn test`. There are 175 tests, including the 13 that came with the
+Run everything with `mvn test`. There are 176 tests, including the 13 that came with the
 starter, which are unchanged.
 
 ## What is covered
@@ -18,7 +18,7 @@ starter, which are unchanged.
 | `RepositorySafeguardsTest` | The repositories refuse to revive a cancelled booking or replace an active key, without relying on the lock |
 | `ReservationHistoryApiTest` | A changed and cancelled booking can be reconstructed |
 | `AvailabilityApiTest` | The list agrees with what can actually be reserved |
-| `IdempotencyKeyCleanupTest` | Expired keys are deleted on schedule |
+| `IdempotencyKeyCleanupTest` | Cleanup deletes only expired keys, and is scheduled every hour |
 | `OpenApiContractTest` | `docs/openapi.yaml` matches the running app |
 
 ## Proof that a retry makes no duplicate
@@ -26,7 +26,7 @@ starter, which are unchanged.
 - **One after the other:** the second response is the first one again, marked as a replay, and
   there is still one reservation.
 - **At the same moment:** two threads send the same key. One books and the other gets the
-  replay, over 200 rounds in the service and 20 over HTTP.
+  replay, over 200 rounds in the service and 5 over HTTP.
 - **Different keys, same slot, same moment:** one booking and one clash, over 200 rounds.
 - **An old `PUT` and a new `POST`, same slot, same moment:** one winner, over 200 rounds.
 
