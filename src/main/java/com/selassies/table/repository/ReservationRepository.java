@@ -57,27 +57,33 @@ public class ReservationRepository {
         return stored == null ? List.of() : stored.history();
     }
 
+    /** Cancelling is final: saving over a cancelled reservation is refused, so nothing can bring it back. */
     public Reservation save(Reservation r) {
-        Long id = r.getId() != null ? r.getId() : sequence.incrementAndGet();
-        Reservation saved = new Reservation(id, r.getTableId(), r.getDate(), r.getTime(),
-                r.getPartySize(), r.getGuestName(), r.getPhone());
-        store.compute(id, (key, existing) -> existing == null
-                ? new Stored(saved, List.of(entry(ReservationAction.CREATED, null, saved)))
-                : next(existing, saved, entry(ReservationAction.CHANGED, existing.current(), saved)));
+        Reservation saved = r.getId() != null ? r : r.withId(sequence.incrementAndGet());
+        store.compute(saved.getId(), (id, existing) -> {
+            if (existing == null) {
+                return new Stored(saved, List.of(entry(ReservationAction.CREATED, null, saved)));
+            }
+            if (existing.current().isCancelled()) {
+                throw new IllegalStateException("Reservation " + id + " is cancelled and cannot be changed");
+            }
+            return replace(existing, saved);
+        });
         return saved;
     }
 
     public void cancelById(Long id) {
         store.computeIfPresent(id, (key, existing) -> existing.current().isCancelled()
                 ? existing
-                : next(existing, existing.current().cancelled(),
-                        entry(ReservationAction.CANCELLED, existing.current(), null)));
+                : replace(existing, existing.current().cancelled()));
     }
 
-    private Stored next(Stored existing, Reservation current, ReservationHistoryEntry entry) {
+    private Stored replace(Stored existing, Reservation next) {
         List<ReservationHistoryEntry> history = new ArrayList<>(existing.history());
-        history.add(entry);
-        return new Stored(current, List.copyOf(history));
+        history.add(next.isCancelled()
+                ? entry(ReservationAction.CANCELLED, existing.current(), null)
+                : entry(ReservationAction.CHANGED, existing.current(), next));
+        return new Stored(next, List.copyOf(history));
     }
 
     private ReservationHistoryEntry entry(ReservationAction action, Reservation before, Reservation after) {

@@ -98,7 +98,10 @@ public class ReservationService {
                 return replay(earlier.get(), wanted);
             }
             Reservation saved = reserve(wanted, now);
-            keys.save(new IdempotencyRecord(key, saved, now.plus(properties.keyLifetime())));
+            if (!keys.saveIfUnused(new IdempotencyRecord(key, saved, now.plus(properties.keyLifetime())), now)) {
+                // Cannot happen while the lock is held. A replay here would hide the reservation just saved.
+                throw new IllegalStateException("An idempotency key was used twice at once");
+            }
             return new ReserveTableResult(toResponse(saved), false);
         });
     }

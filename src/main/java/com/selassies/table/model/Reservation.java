@@ -32,6 +32,10 @@ public class Reservation {
         this.status = status;
     }
 
+    public Reservation withId(Long newId) {
+        return new Reservation(newId, tableId, date, time, partySize, guestName, phone, status);
+    }
+
     public Reservation cancelled() {
         return new Reservation(id, tableId, date, time, partySize, guestName, phone, ReservationStatus.CANCELLED);
     }

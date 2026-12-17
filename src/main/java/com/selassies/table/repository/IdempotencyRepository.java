@@ -18,7 +18,16 @@ public class IdempotencyRepository {
         return Optional.ofNullable(store.get(key)).filter(r -> !r.isExpired(now));
     }
 
-    public void save(IdempotencyRecord idempotencyRecord) { store.put(idempotencyRecord.key(), idempotencyRecord); }
+    /**
+     * Stores a record unless its key is still active, in one atomic step. An expired record is
+     * replaced even if cleanup has not reached it yet, which putIfAbsent would not do.
+     *
+     * @return false if the key is active, in which case its record is left as it was
+     */
+    public boolean saveIfUnused(IdempotencyRecord idempotencyRecord, Instant now) {
+        return store.compute(idempotencyRecord.key(), (key, existing) ->
+                existing == null || existing.isExpired(now) ? idempotencyRecord : existing) == idempotencyRecord;
+    }
 
     public void deleteExpired(Instant now) { store.values().removeIf(r -> r.isExpired(now)); }
 }

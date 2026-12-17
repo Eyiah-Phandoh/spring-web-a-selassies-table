@@ -161,6 +161,19 @@ class ReserveTableServiceTest {
     }
 
     @Test
+    void expiredKeyCanBeUsedAgainBeforeCleanupAndItsRetriesAreRecognised() {
+        Long first = service.reserve(3L, "key-1", REQUEST).reservation().id();
+        service.delete(first);
+        clock.advance(Duration.ofHours(24));
+
+        ReserveTableResult second = service.reserve(3L, "key-1", REQUEST);
+        ReserveTableResult retry = service.reserve(3L, "key-1", REQUEST);
+
+        assertThat(second.replayed()).isFalse();
+        assertThat(retry).isEqualTo(new ReserveTableResult(second.reservation(), true));
+    }
+
+    @Test
     void retryAfterTheReservedTimeHasPassedIsStillRecognised() {
         ReserveTableRequest soon = request(LocalDate.of(2026, 12, 20), "10:00", 3);
         service.reserve(3L, "key-1", soon);

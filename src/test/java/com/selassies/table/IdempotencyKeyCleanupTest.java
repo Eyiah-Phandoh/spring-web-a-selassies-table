@@ -26,8 +26,8 @@ class IdempotencyKeyCleanupTest {
     void scheduledCleanupDeletesOnlyExpiredKeys() {
         Instant now = Instant.now();
         Instant beforeEitherExpired = now.minusSeconds(60);
-        keys.save(keyExpiringAt("current", now.plus(Duration.ofHours(1))));
-        keys.save(keyExpiringAt("expired", now.minusSeconds(1)));
+        keys.saveIfUnused(keyExpiringAt("current", now.plus(Duration.ofHours(1))), now);
+        keys.saveIfUnused(keyExpiringAt("expired", now.minusSeconds(1)), now);
 
         // Looking from before the expiry tells a deleted key apart from one that is only ignored.
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->

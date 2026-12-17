@@ -149,6 +149,20 @@ class ReservationConflictTest {
         }
     }
 
+    @Test
+    void simultaneousCancellationsCancelOnce() throws Exception {
+        for (int round = 0; round < 500; round++) {
+            Long id = service.create(request(3, DAY.plusDays(round).atTime(19, 0))).id();
+            Callable<Object> cancel = () -> { service.delete(id); return "cancelled"; };
+
+            List<Object> results = runTogether(List.of(cancel, cancel));
+
+            assertThat(results).filteredOn("cancelled"::equals).hasSize(1);
+            assertThat(results).filteredOn(NotFoundException.class::isInstance).hasSize(1);
+            assertThat(service.history(id)).hasSize(2);
+        }
+    }
+
     /** Starts all calls at the same moment and returns each one's result or exception. */
     static List<Object> runTogether(List<Callable<Object>> calls) throws Exception {
         CyclicBarrier start = new CyclicBarrier(calls.size());

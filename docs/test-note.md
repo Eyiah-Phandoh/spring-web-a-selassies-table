@@ -1,6 +1,6 @@
 # Test note
 
-Run everything with `mvn test`. There are 151 tests, including the 13 that came with the
+Run everything with `mvn test`. There are 157 tests, including the 13 that came with the
 starter, which are unchanged.
 
 ## What is covered
@@ -13,6 +13,7 @@ starter, which are unchanged.
 | `ReserveTableServiceTest` | Every retry rule, including a change, a cancellation, expiry and a failed save |
 | `ReserveTableRetryHttpTest` | The same request sent twice at once over real HTTP makes one booking |
 | `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and old and new routes refusing a table taken through the other |
+| `RepositorySafeguardsTest` | The repositories refuse to revive a cancelled booking or replace an active key, without relying on the lock |
 | `ReservationHistoryApiTest` | A changed and cancelled booking can be reconstructed |
 | `AvailabilityApiTest` | The list agrees with what can actually be reserved |
 | `IdempotencyKeyCleanupTest` | Expired keys are deleted on schedule |
