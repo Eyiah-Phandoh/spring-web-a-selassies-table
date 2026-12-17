@@ -84,6 +84,20 @@ diners their confirmation back.
 Old routes keep their looser rules, such as accepting a party larger than the table. The
 booking app may rely on them, and changing them was not asked for.
 
+### How this decision changed
+
+The commit history shows the old routes' `409` arriving, becoming optional and becoming permanent
+again. That was a decision being reconsidered, not a defect in the clash check, which was complete
+from the start.
+
+| Commit | Decision |
+| --- | --- |
+| `e304979` | Every route refuses a double booking, as the design review asked |
+| `c84c908` | A later review preferred not to change the old routes outright, so refusing became a setting, off by default |
+| `42feb51` | The setting was removed, because while it was off the owner's problem was still there |
+
+The commits are kept as they are because `main` is shared and its history is not rewritten.
+
 ## History
 
 A disputed booking can be reconstructed because the repository saves each change together with
