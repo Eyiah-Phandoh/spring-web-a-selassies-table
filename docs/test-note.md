@@ -1,6 +1,6 @@
 # Test note
 
-Run everything with `mvn test`. There are 135 tests, including the 13 that came with the
+Run everything with `mvn test`. There are 139 tests, including the 13 that came with the
 starter, which are unchanged.
 
 ## What is covered
@@ -26,6 +26,8 @@ starter, which are unchanged.
 - **At the same moment:** two threads send the same key. One books and the other gets the
   replay, over 200 rounds in the service and 20 over HTTP.
 - **Different keys, same slot, same moment:** one booking and one clash, over 200 rounds.
+- **An old `PUT` and a new `POST`, same slot, same moment:** one winner, over 200 rounds. This is
+  with `reservations.refuse-clashes-on-old-routes` on; with it off, the `PUT` may double-book.
 
 These tests could pass by luck, so the lock was removed in a scratch copy as a check. The
 service-level ones failed in every one of three runs. That check was manual and is not part of

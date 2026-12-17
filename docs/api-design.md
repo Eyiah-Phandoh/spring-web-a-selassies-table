@@ -161,6 +161,9 @@ waitlist needs none. This contract does not change.
 | Two threads, same key and request | One booking; both get the same `201`, one marked as a replay |
 | Two threads, different keys, one slot | One `201`, one `409` |
 | Retry after a cancel | `409` `BOOKING_CANCELLED`; the booking stays cancelled |
+| `PUT` onto the booking's own slot | `200`; it does not clash with itself |
+| An old `PUT` and a new `POST` race for one slot, setting on | One winner; the other gets `409` and changes nothing |
+| `PUT` on a cancelled booking | `404`; nothing is added to its history |
 | 19:00 and 21:00 on one table | Both `201` |
 | 23:00, then 23:30 and 00:30 the next day | `201`, then `409` and `409` |
 | Retry after the key expires | `409` while the booking stands |

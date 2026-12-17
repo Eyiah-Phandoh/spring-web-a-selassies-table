@@ -3,12 +3,14 @@ package com.selassies.table;
 import com.selassies.table.config.ReservationProperties;
 import com.selassies.table.dto.ReservationRequest;
 import com.selassies.table.dto.ReservationResponse;
+import com.selassies.table.dto.ReserveTableRequest;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.TableTakenException;
 import com.selassies.table.repository.DiningTableRepository;
 import com.selassies.table.repository.IdempotencyRepository;
 import com.selassies.table.repository.ReservationRepository;
 import com.selassies.table.service.ReservationService;
+import com.selassies.table.service.ReserveTableResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -105,6 +107,31 @@ class ReservationConflictTest {
             assertThat(results).filteredOn(ReservationResponse.class::isInstance).hasSize(1);
             assertThat(results).filteredOn(TableTakenException.class::isInstance).hasSize(7);
             assertThat(service.list(slot.toLocalDate())).hasSize(1);
+        }
+    }
+
+    @Test
+    void changeAndNewReservationRacingForOneSlotHaveOneWinner() throws Exception {
+        LocalDate firstDay = LocalDate.now().plusDays(30);
+        for (int round = 0; round < 200; round++) {
+            LocalDateTime slot = firstDay.plusDays(round).atTime(19, 0);
+            String key = "race-" + round;
+            ReservationResponse onTable4 = service.create(request(4, slot));
+
+            List<Object> results = runTogether(List.of(
+                    () -> service.update(onTable4.id(), request(3, slot)),
+                    () -> service.reserve(3L, key, new ReserveTableRequest(
+                            null, slot.toLocalDate(), slot.toLocalTime(), 2, "Kofi Mensah", "0201234567"))));
+
+            boolean changeWon = results.get(0) instanceof ReservationResponse;
+            boolean reservationWon = results.get(1) instanceof ReserveTableResult;
+            assertThat(changeWon).isNotEqualTo(reservationWon);
+            assertThat(results.get(changeWon ? 1 : 0)).isInstanceOf(TableTakenException.class);
+            assertThat(service.list(slot.toLocalDate())).filteredOn(r -> r.tableId() == 3).hasSize(1);
+            if (reservationWon) {
+                assertThat(service.get(onTable4.id())).isEqualTo(onTable4);
+                assertThat(service.history(onTable4.id())).hasSize(1);
+            }
         }
     }
 

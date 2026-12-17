@@ -1,6 +1,8 @@
 package com.selassies.table;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -49,6 +51,33 @@ class ReservationConflictApiTest {
                 .andExpect(jsonPath("$.tableId").value(1))
                 .andExpect(jsonPath("$.guestName").value("Kofi Mensah"));
         mockMvc.perform(get("/api/reservations/2/history")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"19:00", "20:30"})
+    void changingAReservationWithinItsOwnSlotIsNotAConflict(String time) throws Exception {
+        mockMvc.perform(put("/api/reservations/1").contentType(MediaType.APPLICATION_JSON)
+                        .content(CLASHING_BODY.replace("20:30", time)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+
+        mockMvc.perform(get("/api/reservations/1"))
+                .andExpect(jsonPath("$.time").value(time + ":00"))
+                .andExpect(jsonPath("$.guestName").value("Yaa Boateng"));
+    }
+
+    @Test
+    void changingACancelledReservationIsNotFoundAndLeavesTheSlotFree() throws Exception {
+        mockMvc.perform(delete("/api/reservations/1")).andExpect(status().isNoContent());
+
+        send(put("/api/reservations/1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Reservation 1 not found"));
+
+        mockMvc.perform(get("/api/reservations/1/history"))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[1].action").value("CANCELLED"));
+        send(post("/api/reservations")).andExpect(status().isCreated());
     }
 
     @Test
