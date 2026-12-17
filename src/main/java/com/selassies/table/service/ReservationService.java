@@ -1,9 +1,11 @@
 package com.selassies.table.service;
 
+import com.selassies.table.dto.ReservationHistoryResponse;
 import com.selassies.table.dto.ReservationRequest;
 import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.model.Reservation;
+import com.selassies.table.model.ReservationHistoryEntry;
 import com.selassies.table.repository.DiningTableRepository;
 import com.selassies.table.repository.ReservationRepository;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,14 @@ public class ReservationService {
 
     public ReservationResponse get(Long id) { return toResponse(find(id)); }
 
+    public List<ReservationHistoryResponse> history(Long id) {
+        List<ReservationHistoryEntry> entries = reservations.findHistory(id);
+        if (entries.isEmpty()) {
+            throw notFound(id);
+        }
+        return entries.stream().map(ReservationService::toHistoryResponse).toList();
+    }
+
     public ReservationResponse create(ReservationRequest request) {
         requireTable(request.tableId());
         Reservation saved = reservations.save(new Reservation(null, request.tableId(), request.date(),
@@ -46,17 +56,27 @@ public class ReservationService {
 
     public void delete(Long id) {
         find(id);
-        reservations.deleteById(id);
+        reservations.cancelById(id);
     }
 
     private Reservation find(Long id) {
-        return reservations.findById(id).orElseThrow(() -> new NotFoundException("Reservation " + id + " not found"));
+        return reservations.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static NotFoundException notFound(Long id) {
+        return new NotFoundException("Reservation " + id + " not found");
     }
 
     private void requireTable(Long tableId) {
         if (!tables.existsById(tableId)) {
             throw new NotFoundException("Table " + tableId + " not found");
         }
+    }
+
+    private static ReservationHistoryResponse toHistoryResponse(ReservationHistoryEntry entry) {
+        return new ReservationHistoryResponse(entry.action(), entry.at(),
+                entry.before() == null ? null : toResponse(entry.before()),
+                entry.after() == null ? null : toResponse(entry.after()));
     }
 
     static ReservationResponse toResponse(Reservation r) {
