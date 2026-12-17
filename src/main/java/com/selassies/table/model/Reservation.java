@@ -1,6 +1,7 @@
 package com.selassies.table.model;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 public class Reservation {
@@ -38,6 +39,7 @@ public class Reservation {
     public Long getTableId() { return tableId; }
     public LocalDate getDate() { return date; }
     public LocalTime getTime() { return time; }
+    public LocalDateTime getStart() { return date.atTime(time); }
     public int getPartySize() { return partySize; }
     public String getGuestName() { return guestName; }
     public String getPhone() { return phone; }

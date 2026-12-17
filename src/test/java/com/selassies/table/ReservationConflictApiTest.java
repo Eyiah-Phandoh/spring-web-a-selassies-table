@@ -1,0 +1,63 @@
+package com.selassies.table;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// What the booking app sees on the existing routes when a table is taken.
+@SpringBootTest
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class ReservationConflictApiTest {
+
+    // Sample reservation 1 holds table 2 at 19:00 on this date.
+    private static final String CLASHING_BODY = """
+            {"tableId":2,"date":"2026-12-12","time":"20:30","partySize":3,
+             "guestName":"Yaa Boateng","phone":"0209988776"}
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void creatingOnATakenTableIsAConflict() throws Exception {
+        send(post("/api/reservations"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Table 2 is already taken at 20:30 on 2026-12-12"))
+                .andExpect(jsonPath("$.fields").isEmpty());
+
+        mockMvc.perform(get("/api/reservations")).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void movingOntoATakenTableIsAConflictAndChangesNothing() throws Exception {
+        send(put("/api/reservations/2")).andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/reservations/2"))
+                .andExpect(jsonPath("$.tableId").value(1))
+                .andExpect(jsonPath("$.guestName").value("Kofi Mensah"));
+        mockMvc.perform(get("/api/reservations/2/history")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void cancellingFreesTheSlot() throws Exception {
+        mockMvc.perform(delete("/api/reservations/1")).andExpect(status().isNoContent());
+
+        send(post("/api/reservations")).andExpect(status().isCreated());
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
+        return mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(CLASHING_BODY));
+    }
+}
