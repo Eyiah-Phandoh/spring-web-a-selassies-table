@@ -18,12 +18,14 @@ a clash with `409`.
 POST /api/tables/3/reservations
 Idempotency-Key: <uuid-generated-by-the-client>
 
-{"date": "2026-12-24", "time": "19:30", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"}
+{"date": "2030-12-24", "time": "19:30", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"}
 ```
 
 This route has its own request body. **The path decides the table.** A `tableId` in the body is
 optional, and one that differs from the path gets `400`: booking either table could be wrong.
-`partySize` and `tableId` must be whole numbers, so `2.7` is refused, not cut to 2. The response is the existing reservation representation,
+`partySize` and `tableId` must be whole numbers, so `2.7` is refused, not cut to 2.
+Names are limited to 100 characters, and a phone number must be 10 digits starting with 02 or 05.
+The response is the existing reservation representation,
 and `Location` is the existing `/api/reservations/{id}`.
 
 | Status | When | What the client should do |
@@ -113,8 +115,8 @@ once. The work is in memory and brief, so waiting is negligible.
 
 ```json
 [{"action": "CHANGED", "at": "2026-12-20T10:15:00Z",
-  "before": {"id": 3, "tableId": 3, "date": "2026-12-24", "time": "19:30:00", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"},
-  "after": {"id": 3, "tableId": 3, "date": "2026-12-24", "time": "20:00:00", "partySize": 4, "guestName": "Yaa Boateng", "phone": "0209988776"}}]
+  "before": {"id": 3, "tableId": 3, "date": "2030-12-24", "time": "19:30:00", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"},
+  "after": {"id": 3, "tableId": 3, "date": "2030-12-24", "time": "20:00:00", "partySize": 4, "guestName": "Yaa Boateng", "phone": "0209988776"}}]
 ```
 
 Entries are listed oldest first and never edited or removed. **Cancelling keeps the

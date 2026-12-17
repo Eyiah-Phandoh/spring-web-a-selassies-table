@@ -81,6 +81,13 @@ class LegacyContractTest {
     }
 
     @Test
+    void oldCreateChecksNeitherNameLengthNorPhoneFormat() {
+        createReservation(BODY.replace("Yaa Boateng", "n".repeat(101)).replace("0209988776", "+233 20 998 8776"))
+                .statusCode(201)
+                .body("phone", equalTo("+233 20 998 8776"));
+    }
+
+    @Test
     void oldCreateAcceptsADateInThePast() {
         createReservation(BODY.replace("2026-12-24", "2020-01-01")).statusCode(201)
                 .body("date", equalTo("2020-01-01"));

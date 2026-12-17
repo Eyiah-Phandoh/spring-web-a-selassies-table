@@ -14,7 +14,7 @@ paths:
         \ later. Only reserving decides."
       operationId: availability
       parameters:
-      - example: 2026-12-24
+      - example: 2030-12-24
         in: query
         name: date
         required: true
@@ -548,10 +548,11 @@ components:
         date:
           type: string
           format: date
-          example: 2026-12-24
+          example: 2030-12-24
         guestName:
           type: string
           example: Yaa Boateng
+          maxLength: 100
           minLength: 1
         partySize:
           type: integer
@@ -560,8 +561,9 @@ components:
           minimum: 1
         phone:
           type: string
+          description: "10 digits, starting with 02 or 05"
           example: "0209988776"
-          minLength: 1
+          pattern: "^0[25][0-9]{8}$"
         tableId:
           type: integer
           format: int64

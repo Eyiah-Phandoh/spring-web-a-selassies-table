@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.LocalDate;
@@ -13,11 +15,13 @@ import java.time.LocalTime;
 public record ReserveTableRequest(
         @Schema(description = "Optional. If sent, it must match the table in the path.", example = "3")
         @JsonDeserialize(using = WholeNumber.AsLong.class) Long tableId,
-        @Schema(example = "2026-12-24") @NotNull LocalDate date,
+        @Schema(example = "2030-12-24") @NotNull LocalDate date,
         @Schema(description = "In the restaurant's time zone", example = "19:30") @NotNull LocalTime time,
         @Schema(example = "3") @JsonDeserialize(using = WholeNumber.AsInteger.class) @NotNull @Min(1) Integer partySize,
-        @Schema(example = "Yaa Boateng") @NotBlank String guestName,
-        @Schema(example = "0209988776") @NotBlank String phone) {
+        @Schema(example = "Yaa Boateng") @NotBlank @Size(min = 1, max = 100) String guestName,
+        @Schema(description = "10 digits, starting with 02 or 05", example = "0209988776")
+        @NotNull @Pattern(regexp = "^0[25][0-9]{8}$", message = "must be 10 digits starting with 02 or 05")
+        String phone) {
 
     /** Trims here so that validation, retry comparison and storage all see the same values. */
     public ReserveTableRequest {

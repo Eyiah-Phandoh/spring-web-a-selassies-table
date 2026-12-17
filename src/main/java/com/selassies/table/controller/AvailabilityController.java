@@ -32,7 +32,7 @@ public class AvailabilityController {
     // Required through @NotNull, not by Spring, which would report only the first one missing.
     @GetMapping
     public List<TableResponse> availability(
-            @Parameter(example = "2026-12-24")
+            @Parameter(example = "2030-12-24")
             @RequestParam(required = false) @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Parameter(description = "In the restaurant's time zone", example = "19:30")
             @RequestParam(required = false) @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,

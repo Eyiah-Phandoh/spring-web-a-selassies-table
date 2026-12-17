@@ -207,6 +207,31 @@ class ReserveTableApiTest {
     }
 
     @Test
+    void namesHaveALengthLimit() throws Exception {
+        expectInvalid("guestName", reserve(3, "retry-test-a", BODY.replace("Yaa Boateng", "n".repeat(101))));
+
+        // Surrounding spaces are trimmed first, so they do not count.
+        reserve(3, "retry-test-a", BODY.replace("Yaa Boateng", " " + "n".repeat(100) + " "))
+                .andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0209988776", "0509988776", " 0209988776 "})
+    void tenDigitPhonesStartingWith02Or05AreAccepted(String phone) throws Exception {
+        reserve(3, "retry-test-a", BODY.replace("0209988776", phone))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.phone").value(phone.strip()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"020998877", "02099887766", "0309988776", "2099887760", "+233209988776",
+            "020 998 8776", "020998877a", "hello", ""})
+    void otherPhonesAreRefused(String phone) throws Exception {
+        expectInvalid("phone", reserve(3, "retry-test-a", BODY.replace("0209988776", phone))
+                .andExpect(jsonPath("$.fields.phone").value("must be 10 digits starting with 02 or 05")));
+    }
+
+    @Test
     void everyMissingFieldIsNamed() throws Exception {
         reserve(3, "retry-test-a", "{}")
                 .andExpect(status().isBadRequest())

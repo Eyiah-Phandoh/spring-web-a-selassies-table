@@ -62,8 +62,9 @@ no code: the old routes share those bodies, and the booking app would see the ex
 
 A confirmation for the wrong thing is worse than an error. If the body names one table and the
 path another, or a party of `2.7` is cut to 2, the API would be guessing what the diner meant.
-Both get a `400` that names the field. The strict number rule applies only to the new route:
-the old one still cuts `2.7` to 2, because changing that could break the booking app.
+Both get a `400` that names the field. Phone numbers must be 10 digits starting with 02 or 05, so
+that the restaurant can call the diner back. These rules apply only to the new route: the old one
+still cuts `2.7` to 2 and takes any phone number, because changing that could break the booking app.
 
 ## Keeping the existing endpoints safe
 

@@ -53,7 +53,7 @@ now return `409` when the table is taken, where they used to double-book.
 See what is free:
 
 ```bash
-curl "http://localhost:8080/api/availability?date=2027-01-15&time=19:30&partySize=3"
+curl "http://localhost:8080/api/availability?date=2030-01-15&time=19:30&partySize=3"
 ```
 
 ```json
@@ -66,14 +66,14 @@ Reserve one. Use a new key for each booking, and the same key for every retry of
 curl -i -X POST http://localhost:8080/api/tables/3/reservations \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: example-booking-1" \
-  -d '{"date":"2027-01-15","time":"19:30","partySize":3,"guestName":"Yaa Boateng","phone":"0209988776"}'
+  -d '{"date":"2030-01-15","time":"19:30","partySize":3,"guestName":"Yaa Boateng","phone":"0209988776"}'
 ```
 
 ```http
 HTTP/1.1 201
 Location: http://localhost:8080/api/reservations/3
 
-{"id":3,"tableId":3,"date":"2027-01-15","time":"19:30:00","partySize":3,"guestName":"Yaa Boateng","phone":"0209988776"}
+{"id":3,"tableId":3,"date":"2030-01-15","time":"19:30:00","partySize":3,"guestName":"Yaa Boateng","phone":"0209988776"}
 ```
 
 The body may repeat `tableId`, but it must match the path.
@@ -94,7 +94,7 @@ Run it with another key and the table is taken:
 ```http
 HTTP/1.1 409
 
-{"timestamp":"...","status":409,"error":"Conflict","code":"TABLE_TAKEN","message":"Table 3 is already taken at 19:30 on 2027-01-15","fields":{}}
+{"timestamp":"...","status":409,"error":"Conflict","code":"TABLE_TAKEN","message":"Table 3 is already taken at 19:30 on 2030-01-15","fields":{}}
 ```
 
 ## Errors
