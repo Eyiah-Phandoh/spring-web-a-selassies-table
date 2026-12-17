@@ -85,6 +85,9 @@ public class ReservationService {
      * failure the key is unused and the client can retry with it.
      */
     public ReserveTableResult reserve(Long tableId, String key, ReserveTableRequest request) {
+        if (request.tableId() != null && !request.tableId().equals(tableId)) {
+            throw new InvalidRequestException("tableId", "must match the table in the path");
+        }
         Reservation wanted = new Reservation(null, tableId, request.date(), request.time(),
                 request.partySize(), request.guestName(), request.phone());
         return locked(() -> {

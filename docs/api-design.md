@@ -21,8 +21,9 @@ Idempotency-Key: <uuid-generated-by-the-client>
 {"date": "2026-12-24", "time": "19:30", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"}
 ```
 
-This route has its own request body, without `tableId`. **The path decides the table**: a
-`tableId` in the body is ignored. The response is the existing reservation representation,
+This route has its own request body. **The path decides the table.** A `tableId` in the body is
+optional, and one that differs from the path gets `400`: booking either table could be wrong.
+`partySize` and `tableId` must be whole numbers, so `2.7` is refused, not cut to 2. The response is the existing reservation representation,
 and `Location` is the existing `/api/reservations/{id}`.
 
 | Status | When | What the client should do |
@@ -143,6 +144,7 @@ waitlist needs none. This contract does not change.
 
 | Case | Expected |
 | --- | --- |
+| `tableId` in the body differs from the path, or `partySize` is `2.7` | `400` naming the field; nothing is booked |
 | Two threads, same key and request | One booking; both get the same `201`, one marked as a replay |
 | Two threads, different keys, one slot | One `201`, one `409` |
 | Retry after a cancel | `410`; the booking stays cancelled |

@@ -76,6 +76,8 @@ Location: http://localhost:8080/api/reservations/3
 {"id":3,"tableId":3,"date":"2027-01-15","time":"19:30:00","partySize":3,"guestName":"Yaa Boateng","phone":"0209988776"}
 ```
 
+The body may repeat `tableId`, but it must match the path.
+
 Run the same command again, as an app would after a timeout. The response is the same, with
 one extra header, and there is still only one reservation:
 

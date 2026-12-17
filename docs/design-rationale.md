@@ -53,6 +53,13 @@ Each status tells the client to do something different.
 | `422`, party too large | The request is well formed, but this table can never seat the party |
 | `422`, key reused | A bug in the client. It must not look like "table taken", which a diner would act on. |
 
+## Why strict input on the new route
+
+A confirmation for the wrong thing is worse than an error. If the body names one table and the
+path another, or a party of `2.7` is cut to 2, the API would be guessing what the diner meant.
+Both get a `400` that names the field. The strict number rule applies only to the new route:
+the old one still cuts `2.7` to 2, because changing that could break the booking app.
+
 ## Keeping the existing endpoints safe
 
 Routes, requests and success responses are unchanged, and `LegacyContractTest` pins the details

@@ -75,6 +75,12 @@ class LegacyContractTest {
     }
 
     @Test
+    void oldCreateCutsAFractionalPartyToAWholeNumber() {
+        createReservation(BODY.replace("\"partySize\":3", "\"partySize\":2.7")).statusCode(201)
+                .body("partySize", equalTo(2));
+    }
+
+    @Test
     void oldCreateAcceptsADateInThePast() {
         createReservation(BODY.replace("2026-12-24", "2020-01-01")).statusCode(201)
                 .body("date", equalTo("2020-01-01"));

@@ -553,6 +553,11 @@ components:
           type: string
           example: "0209988776"
           minLength: 1
+        tableId:
+          type: integer
+          format: int64
+          description: "Optional. If sent, it must match the table in the path."
+          example: 3
         time:
           type: string
           format: time-local

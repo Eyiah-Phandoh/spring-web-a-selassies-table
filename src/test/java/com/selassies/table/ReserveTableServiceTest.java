@@ -65,7 +65,7 @@ class ReserveTableServiceTest {
         service.reserve(3L, "key-1", REQUEST);
 
         ReserveTableResult retry = service.reserve(3L, "key-1",
-                new ReserveTableRequest(DAY, LocalTime.of(19, 30), 3, "  Yaa Boateng ", " 0209988776 "));
+                new ReserveTableRequest(null, DAY, LocalTime.of(19, 30), 3, "  Yaa Boateng ", " 0209988776 "));
 
         assertThat(retry.replayed()).isTrue();
         assertThat(retry.reservation().guestName()).isEqualTo("Yaa Boateng");
@@ -80,9 +80,9 @@ class ReserveTableServiceTest {
         assertKeyRefused(() -> service.reserve(3L, "key-1", request(DAY.plusDays(1), "19:30", 3)));
         assertKeyRefused(() -> service.reserve(3L, "key-1", request(DAY, "19:30", 2)));
         assertKeyRefused(() -> service.reserve(3L, "key-1",
-                new ReserveTableRequest(DAY, LocalTime.of(19, 30), 3, "Kofi Mensah", "0209988776")));
+                new ReserveTableRequest(null, DAY, LocalTime.of(19, 30), 3, "Kofi Mensah", "0209988776")));
         assertKeyRefused(() -> service.reserve(3L, "key-1",
-                new ReserveTableRequest(DAY, LocalTime.of(19, 30), 3, "Yaa Boateng", "0200000000")));
+                new ReserveTableRequest(null, DAY, LocalTime.of(19, 30), 3, "Yaa Boateng", "0200000000")));
         assertThat(service.list(null)).hasSize(3);
     }
 
@@ -221,7 +221,7 @@ class ReserveTableServiceTest {
     }
 
     private static ReserveTableRequest request(LocalDate date, String time, int partySize) {
-        return new ReserveTableRequest(date, LocalTime.parse(time), partySize, "Yaa Boateng", "0209988776");
+        return new ReserveTableRequest(null, date, LocalTime.parse(time), partySize, "Yaa Boateng", "0209988776");
     }
 
     private static void assertKeyRefused(ThrowingCallable call) {

@@ -3,6 +3,7 @@ package com.selassies.table;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -109,10 +110,25 @@ class ReserveTableApiTest {
     }
 
     @Test
-    void tableInThePathWinsOverOneInTheBody() throws Exception {
-        reserve(3, "retry-test-a", BODY.replace("{", "{\"tableId\":4,"))
+    void tableInTheBodyMustMatchThePath() throws Exception {
+        expectInvalid("tableId", reserve(3, "retry-test-a", BODY.replace("{", "{\"tableId\":4,")));
+        mockMvc.perform(get("/api/reservations")).andExpect(jsonPath("$.length()").value(2));
+
+        // The refused request left its key unused, and repeating the table makes no difference to a retry.
+        reserve(3, "retry-test-a", BODY.replace("{", "{\"tableId\":3,"))
                 .andExpect(status().isCreated())
+                .andExpect(header().doesNotExist("Idempotency-Replayed"))
                 .andExpect(jsonPath("$.tableId").value(3));
+        reserve(3, "retry-test-a", BODY)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Idempotency-Replayed", "true"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2.7", "3.0", "\"3\"", "true", "99999999999999999999"})
+    void onlyWholeNumbersAreAccepted(String value) throws Exception {
+        expectInvalid("partySize", reserve(3, "retry-test-a", BODY.replace("\"partySize\":3", "\"partySize\":" + value)));
+        expectInvalid("tableId", reserve(3, "retry-test-a", BODY.replace("{", "{\"tableId\":" + value + ",")));
     }
 
     @Test
