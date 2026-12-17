@@ -1,5 +1,6 @@
 package com.selassies.table.web;
 
+import com.selassies.table.controller.AvailabilityController;
 import com.selassies.table.controller.ReservationHistoryController;
 import com.selassies.table.controller.TableReservationController;
 import com.selassies.table.web.GlobalExceptionHandler.ApiError;
@@ -25,7 +26,8 @@ import java.util.Map;
  * Names the input at fault when a request cannot be read at all. Limited to the newer controllers
  * because the booking app already depends on the framework's error body for these on the older ones.
  */
-@RestControllerAdvice(assignableTypes = {TableReservationController.class, ReservationHistoryController.class})
+@RestControllerAdvice(assignableTypes = {
+        TableReservationController.class, ReservationHistoryController.class, AvailabilityController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class InputErrorHandler {
 

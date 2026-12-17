@@ -5,6 +5,7 @@ import com.selassies.table.dto.ReservationHistoryResponse;
 import com.selassies.table.dto.ReservationRequest;
 import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.dto.ReserveTableRequest;
+import com.selassies.table.dto.TableResponse;
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.TableTakenException;
@@ -23,6 +24,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.locks.Lock;
@@ -105,16 +108,33 @@ public class ReservationService {
     /** The reservation rules without the key, which belongs to the HTTP client. Call with the lock held. */
     private Reservation reserve(Reservation wanted, Instant now) {
         DiningTable table = requireTable(wanted.getTableId());
-        requireNotPast(wanted, LocalDateTime.ofInstant(now, properties.timeZone()));
-        if (wanted.getPartySize() > table.getSeats()) {
+        requireNotPast(wanted.getStart(), now);
+        if (!fits(wanted.getPartySize(), table)) {
             throw new UnprocessableRequestException("partySize", "must be at most " + table.getSeats() + " for this table");
         }
         return saveIfFree(wanted);
     }
 
-    private static void requireNotPast(Reservation wanted, LocalDateTime now) {
-        if (wanted.getStart().isBefore(now)) {
-            String field = wanted.getDate().isBefore(now.toLocalDate()) ? "date" : "time";
+    /**
+     * Tables that could be reserved right now, smallest first so that large ones are left for large
+     * parties. Uses the rules that reserving uses, but holds nothing: only a reservation does.
+     */
+    public List<TableResponse> findAvailableTables(LocalDate date, LocalTime time, int partySize) {
+        requireNotPast(date.atTime(time), clock.instant());
+        return tables.findAll().stream()
+                .filter(table -> fits(partySize, table))
+                .filter(table -> isFree(new Reservation(null, table.getId(), date, time, partySize, null, null)))
+                .sorted(Comparator.comparingInt(DiningTable::getSeats).thenComparing(DiningTable::getId))
+                .map(TableService::toResponse)
+                .toList();
+    }
+
+    private static boolean fits(int partySize, DiningTable table) { return partySize <= table.getSeats(); }
+
+    private void requireNotPast(LocalDateTime start, Instant now) {
+        LocalDateTime restaurantNow = LocalDateTime.ofInstant(now, properties.timeZone());
+        if (start.isBefore(restaurantNow)) {
+            String field = start.toLocalDate().isBefore(restaurantNow.toLocalDate()) ? "date" : "time";
             throw new InvalidRequestException(field, "must not be in the past");
         }
     }
@@ -142,14 +162,17 @@ public class ReservationService {
     }
 
     private void requireFree(Reservation wanted) {
-        boolean taken = reservations.findAll().stream()
-                .filter(other -> other.getTableId().equals(wanted.getTableId()))
-                .filter(other -> !other.getId().equals(wanted.getId()))
-                .anyMatch(other -> overlap(wanted, other));
-        if (taken) {
+        if (!isFree(wanted)) {
             throw new TableTakenException("Table " + wanted.getTableId() + " is already taken at "
                     + wanted.getTime() + " on " + wanted.getDate());
         }
+    }
+
+    private boolean isFree(Reservation wanted) {
+        return reservations.findAll().stream()
+                .filter(other -> other.getTableId().equals(wanted.getTableId()))
+                .filter(other -> !other.getId().equals(wanted.getId()))
+                .noneMatch(other -> overlap(wanted, other));
     }
 
     /** All seatings last equally long, so two overlap when they start less than one seating apart. */
