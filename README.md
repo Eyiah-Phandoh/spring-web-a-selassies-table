@@ -115,7 +115,7 @@ Decide what to do from `code`, because two errors share each of those statuses. 
 `422` from the new routes, `fields` names each input at fault:
 
 ```json
-{"timestamp":"...","status":422,"error":"Unprocessable Content","code":"PARTY_TOO_LARGE","message":"partySize must be at most 2 for this table","fields":{"partySize":"must be at most 2 for this table"}}
+{"timestamp":"...","status":422,"error":"Unprocessable Content","code":"PARTY_TOO_LARGE","message":"A party of 3 is too large for this table, which seats 2.","fields":{"partySize":"must be at most 2 for this table"}}
 ```
 
 The older routes return a shorter body, without `message` and `fields`, when the JSON or an id
@@ -142,6 +142,12 @@ In `src/main/resources/application.properties`:
 | `reservations.time-zone` | `Africa/Accra` | Decides whether a time is in the past |
 | `reservations.key-lifetime` | `24h` | How long a retry is recognised |
 | `reservations.key-cleanup-interval` | `1h` | How often expired keys are deleted |
+
+### Behind a proxy
+
+`Location` links use the host the app sees. If it runs behind a proxy that you trust, set
+`server.forward-headers-strategy=framework` so that they use the public address. It is off by default,
+because without such a proxy anyone could send those headers and change the links.
 
 ## After changing the API
 

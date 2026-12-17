@@ -62,8 +62,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UnprocessableRequestException.class)
     public ResponseEntity<ApiError> unprocessable(UnprocessableRequestException ex, HttpServletRequest request) {
-        return refuse(request, HttpStatus.UNPROCESSABLE_CONTENT, ex.getCode(), ex.getField() + " " + ex.getMessage(),
-                Map.of(ex.getField(), ex.getMessage()));
+        return refuse(request, HttpStatus.UNPROCESSABLE_CONTENT, ex.getCode(), ex.getMessage(),
+                Map.of(ex.getField(), ex.getProblem()));
     }
 
     /** Logged at info because a refusal is normal business. The message is ours and holds no guest details. */

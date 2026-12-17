@@ -114,7 +114,8 @@ public class ReservationService {
     private ReserveTableResult replay(IdempotencyRecord earlier, Reservation wanted) {
         if (!earlier.original().hasSameDetailsAs(wanted)) {
             throw new UnprocessableRequestException(ErrorCode.KEY_REUSED,
-                    "Idempotency-Key", "was already used for a different request");
+                    "Idempotency-Key", "was already used for a different request",
+                    "This Idempotency-Key was already used for a different request. Use a new key for a new booking.");
         }
         Long id = earlier.original().getId();
         Reservation current = reservations.findById(id).orElseThrow(() -> new ReservationCancelledException(
@@ -128,7 +129,9 @@ public class ReservationService {
         requireNotPast(wanted.getStart(), now);
         if (!fits(wanted.getPartySize(), table)) {
             throw new UnprocessableRequestException(ErrorCode.PARTY_TOO_LARGE,
-                    "partySize", "must be at most " + table.getSeats() + " for this table");
+                    "partySize", "must be at most " + table.getSeats() + " for this table",
+                    "A party of %d is too large for this table, which seats %d."
+                            .formatted(wanted.getPartySize(), table.getSeats()));
         }
         return saveIfFree(wanted);
     }

@@ -165,7 +165,7 @@ class ReserveTableApiTest {
         reserve(1, "retry-test-a", BODY)
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.code").value("PARTY_TOO_LARGE"))
-                .andExpect(jsonPath("$.message").value("partySize must be at most 2 for this table"))
+                .andExpect(jsonPath("$.message").value("A party of 3 is too large for this table, which seats 2."))
                 .andExpect(jsonPath("$.fields.partySize").value("must be at most 2 for this table"));
     }
 
@@ -176,6 +176,8 @@ class ReserveTableApiTest {
         reserve(3, "retry-test-a", BODY.replace("19:30", "12:00"))
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.code").value("KEY_REUSED"))
+                .andExpect(jsonPath("$.message").value("This Idempotency-Key was already used for a different request. "
+                        + "Use a new key for a new booking."))
                 .andExpect(jsonPath("$.fields['Idempotency-Key']").value("was already used for a different request"));
     }
 

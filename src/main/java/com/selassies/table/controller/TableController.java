@@ -42,8 +42,8 @@ public class TableController {
     @PostMapping
     public ResponseEntity<TableResponse> create(@Valid @RequestBody TableRequest request) {
         TableResponse created = service.create(request);
-        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{id}").buildAndExpand(created.id()).toUri();
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/tables/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 

@@ -127,6 +127,9 @@ a table can be taken a moment later, and only the `POST` decides.
 - **Storage is in memory,** as in the starter. A restart loses bookings, history and keys, so
   the owner's "history is never lost" holds only while the app runs. Going live needs a
   database.
+- **Lookups scan every booking.** Listing one date, checking for a clash and finding free tables all
+  read the whole store. That is fine for one restaurant in memory, but the cost grows with every booking
+  ever made. A database would use an index on table, date and time for all three.
 - **The lock protects one running instance.** With a database, a unique constraint on the key
   and an overlap check inside the transaction would take its place.
 - **A retry more than 24 hours later is a new request.** If the booking was cancelled and the

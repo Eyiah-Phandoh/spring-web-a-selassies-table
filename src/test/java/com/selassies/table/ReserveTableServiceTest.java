@@ -214,7 +214,7 @@ class ReserveTableServiceTest {
         assertThatThrownBy(() -> service.reserve(1L, "key-2", request(DAY, "19:30", 3)))
                 .isInstanceOfSatisfying(UnprocessableRequestException.class,
                         ex -> assertThat(ex.getField()).isEqualTo("partySize"))
-                .hasMessage("must be at most 2 for this table");
+                .hasMessage("A party of 3 is too large for this table, which seats 2.");
     }
 
     @Test
