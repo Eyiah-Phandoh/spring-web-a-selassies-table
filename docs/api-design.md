@@ -1,7 +1,10 @@
 # API design note: reserve a table
 
+Revision 2, after design review.
+
 Adds a reservation route that is safe to retry. Existing endpoints keep their requests,
-responses and status codes.
+success responses and status codes, with one addition: the old `POST` and `PUT` now refuse
+a clash with `409`.
 
 ## Endpoints
 
@@ -9,7 +12,7 @@ responses and status codes.
 | --- | --- | --- | --- |
 | `POST /api/tables/{tableId}/reservations` | Reserve a table | `201` + `Location` | `400`, `404`, `409`, `422` |
 | `GET /api/reservations/{id}/history` | Every change to a reservation, even once cancelled | `200` | `400`, `404` |
-| `GET /api/availability?date=&time=&partySize=` | Free tables that fit the party, smallest first | `200` (empty list if full) | `400` |
+| `GET /api/availability?date=&time=&partySize=` | Free tables that fit the party, smallest first | `200` (empty list if none) | `400` |
 
 ```http
 POST /api/tables/3/reservations
@@ -18,19 +21,22 @@ Idempotency-Key: <uuid-generated-by-the-client>
 {"date": "2026-12-24", "time": "19:30", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"}
 ```
 
-The response is the existing reservation representation, and `Location` is the existing
-`/api/reservations/{id}`.
+This route has its own request body, without `tableId`. **The path decides the table**: a
+`tableId` in the body is ignored. The response is the existing reservation representation,
+and `Location` is the existing `/api/reservations/{id}`.
 
 | Status | When | What the client should do |
 | --- | --- | --- |
 | `201` | Reserved, or a replay of an earlier success | Show the confirmation |
-| `400` | Missing or invalid key or field, malformed JSON, party larger than the table, time in the past | Correct the request |
+| `400` | Missing or invalid key or field, malformed JSON, time in the past | Correct the request |
 | `404` | The table does not exist | Choose another table |
 | `409` | The table is taken for an overlapping seating | Choose another table or time |
-| `422` | The key was already used for a different reservation | Fix the client: new booking, new key |
+| `422` | The party is larger than the table | Choose a larger table |
+| `422` | The key was already used for a different request | Fix the client: new booking, new key |
 
 Errors keep the API's current shape (`timestamp`, `status`, `error`, `message`, `fields`).
-On a `400`, `fields` names each invalid input.
+On a `400` or `422`, `fields` names the input at fault, so the two `422`s can be told apart:
+`partySize` or `Idempotency-Key`.
 
 ## When the same request arrives twice
 
@@ -39,31 +45,117 @@ server stores the key with the request and the original response.
 
 | What arrives | Result |
 | --- | --- |
-| Same key, same details | The original `201`, body and `Location`, plus `Idempotency-Replayed: true` |
-| Same key, different details | `422` |
+| Same key, same request | The original `201`, body and `Location`, plus `Idempotency-Replayed: true` |
+| Same key, different request | `422` |
 | Different key, same table and overlapping time | `409` |
 | Same key, after an earlier error | Evaluated afresh: nothing was created, and the slot may now be free |
-| Same key, after the booking was changed or cancelled | The original `201`; a late retry never revives a cancelled booking |
-| Two copies at the same moment | One creates the booking, the other gets the replay |
+| Same key, after the booking was changed or cancelled | The original `201`; a retry does not revive a cancelled booking |
+| Two copies at the same moment | The second waits for the first, then gets the replay |
 
-Only a `201` without the replay header creates anything. The service checks the key first,
-so a retry does not conflict with its own booking. It then checks for conflicts and saves,
-all as one atomic operation.
+**The same request** means the same table id from the path, date, time, party size, name and
+phone. Names and phone numbers are trimmed at both ends before they are validated, compared
+or stored. JSON formatting and field order do not matter.
+
+**Key lifetime.** A key lasts 24 hours from the booking (configurable). An expired key is
+ignored from that moment, and an hourly cleanup deletes it. A later retry is a new request:
+while the booking stands it gets `409` (or `400` once the time has passed), so there is still
+no duplicate. If the booking was cancelled and the slot is free, it would make a new booking,
+so clients must stop retrying within 24 hours.
+
+**Failures release the key.** If anything fails after the key is stored, the key is released
+and no booking is kept, so the client can retry with the same key.
 
 **Why a required key?** A `409` alone would stop the duplicate, but tell a diner whose
 booking succeeded that the table is taken. Matching on details cannot tell a retry from
 a deliberate rebooking. An optional key would fail silently when forgotten.
 
-## Decisions to review
+## What is locked
 
-1. **The old `POST /api/reservations` is unchanged**, so it can still double-book until the
-   app moves over. The new route sees its bookings and will not book over them.
-2. **Overlapping seatings conflict.** A seating lasts 2 hours by default (configurable):
-   19:00 blocks 20:30, not 21:00. The brief does not define a slot; the owner should confirm.
-3. **Storage stays in memory**, as in the starter. Data and keys are lost on restart, and the
-   guarantees cover one running instance. Production needs a database and its constraints.
-4. **History contains names and phone numbers**, and the API has no authentication. Restrict
-   this route to staff before exposing it publicly.
+Every reservation write, old route or new, goes through the same service and holds the same
+lock. For the new route, one hold of the lock covers, in order: key check, table exists, time
+not in the past, party fits, no overlap, save with its history entry. The key comes first so
+that a retry does not conflict with its own booking.
 
-**Waitlist:** a separate resource and service that calls the same reserve operation when a
-table frees up. This contract does not change.
+One lock per table would be enough for a single reservation. We use one lock for all tables
+because a `PUT` can move a booking between tables, and one key can arrive for two tables at
+once. The work is in memory and brief, so waiting is negligible.
+
+## Seatings and time
+
+- A seating lasts 2 hours (configurable). Two bookings on a table clash if their seatings
+  overlap: 19:00 blocks 20:30, not 21:00.
+- The window is computed on date and time together. A seating that crosses midnight belongs
+  to the date it starts on and still blocks the table after midnight: 23:00 on the 24th
+  blocks 23:30 that night and 00:30 on the 25th, not 01:00.
+- "In the past" means the start is before the server's clock, read in the restaurant's time
+  zone (configurable, default `Africa/Accra`), never the client's.
+
+## History
+
+| Action | Written when | `before` | `after` |
+| --- | --- | --- | --- |
+| `CREATED` | Either `POST` succeeds | `null` | New values |
+| `CHANGED` | `PUT` succeeds | Old values | New values |
+| `CANCELLED` | `DELETE` succeeds | Last values | `null` |
+
+```json
+[{"action": "CHANGED", "at": "2026-12-20T10:15:00Z",
+  "before": {"id": 3, "tableId": 3, "date": "2026-12-24", "time": "19:30:00", "partySize": 3, "guestName": "Yaa Boateng", "phone": "0209988776"},
+  "after": {"id": 3, "tableId": 3, "date": "2026-12-24", "time": "20:00:00", "partySize": 4, "guestName": "Yaa Boateng", "phone": "0209988776"}}]
+```
+
+Entries are listed oldest first and never edited or removed. **Cancelling keeps the
+reservation**, marked as cancelled, and frees its slot. The old routes still hide it, so
+`GET /api/reservations/{id}` returns `404` after a cancel as it does today, while its history
+returns `200`. History is `404` only for an id that never existed.
+
+## Availability
+
+```json
+[{"id": 3, "label": "T3", "seats": 4, "area": "Main floor"}]
+```
+
+These are existing table representations. **The list is advisory**: it holds nothing, and a
+table can be taken a moment later. Only the `POST` decides.
+
+## The existing routes
+
+| Route | What changes |
+| --- | --- |
+| `POST /api/reservations` | A clash returns `409` instead of a double booking |
+| `PUT /api/reservations/{id}` | Moving onto an occupied slot returns `409`; a booking never clashes with itself |
+| `DELETE /api/reservations/{id}` | Same responses; the reservation and its history are kept |
+
+They take no key, so a retried old `POST` gets `409` rather than a replay. The duplicate is
+gone, but only the new route can tell the diner that the first attempt worked. Their other
+rules stay as they are, so they still accept an oversized party or a past date.
+
+## Waitlist
+
+A separate resource and service. When a table frees up, it calls the reserve operation
+inside the service, under the same lock and checks. The key belongs to the HTTP route, so the
+waitlist needs none. This contract does not change.
+
+## Test plan
+
+| Case | Expected |
+| --- | --- |
+| Two threads, same key and request | One booking; both get the same `201`, one marked as a replay |
+| Two threads, different keys, one slot | One `201`, one `409` |
+| Retry after a cancel | The original `201`; the booking stays cancelled |
+| 19:00 and 21:00 on one table | Both `201` |
+| 23:00, then 23:30 and 00:30 the next day | `201`, then `409` and `409` |
+| Retry after the key expires | `409` while the booking stands |
+| The save fails, then the same key is retried | The retry succeeds |
+| Old `POST` or `PUT` onto an occupied slot | `409`, nothing changed |
+| Create, change and cancel through the old routes | Three history entries, still readable |
+| Each `400`, `404` and `422` above | The status and the named field |
+
+## Known limits
+
+- **Storage stays in memory**, as in the starter. Bookings, history and keys are lost on
+  restart, and the lock covers one running instance. Production needs a database, with
+  these rules enforced by a transaction and constraints.
+- **History contains names and phone numbers**, and the API has no authentication. Restrict
+  this route to staff before exposing it publicly.
+- **The owner should confirm** the 2-hour seating and the time zone; the brief gives neither.
