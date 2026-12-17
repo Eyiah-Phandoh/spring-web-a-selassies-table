@@ -6,6 +6,7 @@ import com.selassies.table.dto.ReservationRequest;
 import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.dto.ReserveTableRequest;
 import com.selassies.table.dto.TableResponse;
+import com.selassies.table.exception.ErrorCode;
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.ReservationCancelledException;
@@ -110,7 +111,8 @@ public class ReservationService {
     /** Confirms the original reservation only while it stands, so a retry never confirms a cancelled one. */
     private ReserveTableResult replay(IdempotencyRecord earlier, Reservation wanted) {
         if (!earlier.original().hasSameDetailsAs(wanted)) {
-            throw new UnprocessableRequestException("Idempotency-Key", "was already used for a different request");
+            throw new UnprocessableRequestException(ErrorCode.KEY_REUSED,
+                    "Idempotency-Key", "was already used for a different request");
         }
         Long id = earlier.original().getId();
         if (reservations.findById(id).isEmpty()) {
@@ -125,7 +127,8 @@ public class ReservationService {
         DiningTable table = requireTable(wanted.getTableId());
         requireNotPast(wanted.getStart(), now);
         if (!fits(wanted.getPartySize(), table)) {
-            throw new UnprocessableRequestException("partySize", "must be at most " + table.getSeats() + " for this table");
+            throw new UnprocessableRequestException(ErrorCode.PARTY_TOO_LARGE,
+                    "partySize", "must be at most " + table.getSeats() + " for this table");
         }
         return saveIfFree(wanted);
     }

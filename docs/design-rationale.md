@@ -26,8 +26,8 @@ Only the client knows whether a request is a retry or a new booking. The key is 
   a retry gets `409`, not a second booking.
 - **Only successes are remembered.** After a `409` the slot may be freed, so the same request
   deserves a fresh answer.
-- **A replay confirms only a booking that still stands.** After a cancellation it gets `410`:
-  nothing is booked again, and the diner is not sent a confirmation, with a dead `Location`,
+- **A replay confirms only a booking that still stands.** After a cancellation it gets
+  `409` with the code `BOOKING_CANCELLED`: nothing is booked again, and the diner is not sent a confirmation, with a dead `Location`,
   for a table they no longer have. After a change it gets the original response, whose
   `Location` shows the current booking.
 - **Keys last 24 hours.** That is far longer than an app keeps retrying, and it stops keys
@@ -48,10 +48,14 @@ Each status tells the client to do something different.
 | `201` on a replay | The client asked for a booking and has one, so its success path needs no special case. `Idempotency-Replayed` is there for logs and support. |
 | `400` | The request is wrong in itself, and `fields` says where |
 | `404` | The table does not exist |
-| `409` | The request is fine but the table is taken. Another time or table may work. |
-| `410` | The key's booking was made and then cancelled. `201` would confirm it falsely, and `409` would suggest that someone else has the table. |
-| `422`, party too large | The request is well formed, but this table can never seat the party |
-| `422`, key reused | A bug in the client. It must not look like "table taken", which a diner would act on. |
+| `409` `TABLE_TAKEN` | The request is fine but the table is taken. Another time or table may work. |
+| `409` `BOOKING_CANCELLED` | The key's booking was made and then cancelled, so confirming it with `201` would be false. `410` was considered, but it says that the address itself is gone, and this one still takes bookings. |
+| `422` `PARTY_TOO_LARGE` | The request is well formed, but this table can never seat the party |
+| `422` `KEY_REUSED` | A bug in the client. It must not look like "table taken", which a diner would act on. |
+
+Where two errors share a status, a `code` tells them apart. Without it a client would have to
+read field names or message text, and rewording a message could break it. `400` and `404` have
+no code: the old routes share those bodies, and the booking app would see the extra field.
 
 ## Why strict input on the new route
 

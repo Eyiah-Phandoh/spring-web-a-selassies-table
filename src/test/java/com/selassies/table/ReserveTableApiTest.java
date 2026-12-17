@@ -69,13 +69,14 @@ class ReserveTableApiTest {
     }
 
     @Test
-    void retryAfterACancelIsGoneUntilANewKeyIsUsed() throws Exception {
+    void retryAfterACancelIsRefusedUntilANewKeyIsUsed() throws Exception {
         reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
         mockMvc.perform(delete("/api/reservations/3")).andExpect(status().isNoContent());
 
         for (int retry = 0; retry < 2; retry++) {
             reserve(3, "retry-test-a", BODY)
-                    .andExpect(status().isGone())
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("BOOKING_CANCELLED"))
                     .andExpect(header().doesNotExist("Location"))
                     .andExpect(jsonPath("$.message")
                             .value("Reservation 3 was cancelled. Use a new Idempotency-Key to book again."))
@@ -137,6 +138,7 @@ class ReserveTableApiTest {
 
         reserve(3, "retry-test-b", BODY.replace("19:30", "21:00"))
                 .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TABLE_TAKEN"))
                 .andExpect(jsonPath("$.message").value("Table 3 is already taken at 21:00 on 2026-12-24"))
                 .andExpect(jsonPath("$.fields", aMapWithSize(0)));
     }
@@ -145,6 +147,7 @@ class ReserveTableApiTest {
     void unknownTableIsNotFound() throws Exception {
         reserve(99, "retry-test-a", BODY)
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.message").value("Table 99 not found"));
     }
 
@@ -152,6 +155,7 @@ class ReserveTableApiTest {
     void partyLargerThanTheTableIsUnprocessable() throws Exception {
         reserve(1, "retry-test-a", BODY)
                 .andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("PARTY_TOO_LARGE"))
                 .andExpect(jsonPath("$.message").value("partySize must be at most 2 for this table"))
                 .andExpect(jsonPath("$.fields.partySize").value("must be at most 2 for this table"));
     }
@@ -162,6 +166,7 @@ class ReserveTableApiTest {
 
         reserve(3, "retry-test-a", BODY.replace("19:30", "12:00"))
                 .andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("KEY_REUSED"))
                 .andExpect(jsonPath("$.fields['Idempotency-Key']").value("was already used for a different request"));
     }
 
@@ -228,6 +233,7 @@ class ReserveTableApiTest {
     private static void expectInvalid(String field, ResultActions response) throws Exception {
         response.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.message").value("Invalid request"))
                 .andExpect(jsonPath("$.fields", aMapWithSize(1)))
                 .andExpect(jsonPath("$.fields['" + field + "']").isNotEmpty());

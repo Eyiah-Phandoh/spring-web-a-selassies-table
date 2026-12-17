@@ -52,7 +52,7 @@ class OpenApiContractTest {
             "put,    /api/reservations/{id},             update_1,     200 400 404 409",
             "delete, /api/reservations/{id},             delete_1,     204 400 404",
             "get,    /api/reservations/{id}/history,     history,      200 400 404",
-            "post,   /api/tables/{tableId}/reservations, reserve,      201 400 404 409 410 422",
+            "post,   /api/tables/{tableId}/reservations, reserve,      201 400 404 409 422",
             "get,    /api/availability,                  availability, 200 400"})
     void operationKeepsItsIdAndListsItsStatuses(String method, String path, String operationId, String statuses) {
         Map<String, Object> operation = operation(method, path);
@@ -71,7 +71,6 @@ class OpenApiContractTest {
             "post, /api/tables/{tableId}/reservations, 400, ApiError",
             "post, /api/tables/{tableId}/reservations, 404, ApiError",
             "post, /api/tables/{tableId}/reservations, 409, ApiError",
-            "post, /api/tables/{tableId}/reservations, 410, ApiError",
             "post, /api/tables/{tableId}/reservations, 422, ApiError",
             "get,  /api/reservations/{id}/history,     400, ApiError",
             "get,  /api/availability,                  400, ApiError",
@@ -86,6 +85,15 @@ class OpenApiContractTest {
         assertThat(JsonPath.<List<String>>read(body, "$..['$ref']"))
                 .containsExactlyInAnyOrder(Stream.of(schemas.split(" "))
                         .map(name -> "#/components/schemas/" + name).toArray(String[]::new));
+    }
+
+    @Test
+    void errorCodesAreListedAndOptional() {
+        Map<String, Object> apiError = JsonPath.read(spec, "$.components.schemas.ApiError");
+
+        assertThat(JsonPath.<List<String>>read(apiError, "$.properties.code.enum"))
+                .containsExactlyInAnyOrder("TABLE_TAKEN", "BOOKING_CANCELLED", "PARTY_TOO_LARGE", "KEY_REUSED");
+        assertThat(JsonPath.<List<String>>read(apiError, "$.required")).doesNotContain("code");
     }
 
     @Test

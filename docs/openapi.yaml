@@ -328,7 +328,7 @@ paths:
       description: "Send one new `Idempotency-Key` per booking and repeat it on every\
         \ retry. A retry within 24 hours gets the original `201` response back and\
         \ never makes a second reservation. If the reservation has since been cancelled,\
-        \ the retry gets `410`."
+        \ the retry gets `409` with the code `BOOKING_CANCELLED`."
       operationId: reserve
       parameters:
       - in: path
@@ -378,9 +378,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/TableTaken"
-        "410":
-          $ref: "#/components/responses/Cancelled"
+          $ref: "#/components/responses/TableTakenOrBookingCancelled"
         "422":
           $ref: "#/components/responses/Unprocessable"
       summary: "Reserve a table, safely repeatable"
@@ -388,13 +386,6 @@ paths:
       - table-reservation-controller
 components:
   responses:
-    Cancelled:
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-      description: An earlier request with this key made a reservation that has since
-        been cancelled. Use a new key to book again.
     InvalidOrUnreadableRequest:
       content:
         application/json:
@@ -416,28 +407,30 @@ components:
           schema:
             $ref: "#/components/schemas/ApiError"
       description: Nothing exists with that id.
-    TableTaken:
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-      description: The table is already reserved for an overlapping seating. Choose
-        another table or time.
     TableTakenIfRefused:
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ApiError"
-      description: "The table is already reserved for an overlapping seating. Returned\
-        \ only when `reservations.refuse-clashes-on-old-routes` is on. It is off by\
-        \ default, and the table is then double-booked."
+      description: "`TABLE_TAKEN`: the table is already reserved for an overlapping\
+        \ seating. Returned only when `reservations.refuse-clashes-on-old-routes`\
+        \ is on. It is off by default, and the table is then double-booked."
+    TableTakenOrBookingCancelled:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: "`TABLE_TAKEN`: the table is already reserved for an overlapping\
+        \ seating. Choose another table or time. `BOOKING_CANCELLED`: an earlier request\
+        \ with this key made a reservation that has since been cancelled. Use a new\
+        \ key to book again."
     Unprocessable:
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ApiError"
-      description: "The party is larger than the table (`fields.partySize`), or the\
-        \ key was already used for a different request (`fields.Idempotency-Key`)."
+      description: "`PARTY_TOO_LARGE`: the party is larger than the table. `KEY_REUSED`:\
+        \ the key was already used for a different request."
     UnreadableRequest:
       content:
         application/json:
@@ -448,6 +441,15 @@ components:
     ApiError:
       type: object
       properties:
+        code:
+          type: string
+          description: "Present on `409` and `422`. Decide what to do from this, not\
+            \ from the message."
+          enum:
+          - TABLE_TAKEN
+          - BOOKING_CANCELLED
+          - PARTY_TOO_LARGE
+          - KEY_REUSED
         error:
           type: string
         fields:

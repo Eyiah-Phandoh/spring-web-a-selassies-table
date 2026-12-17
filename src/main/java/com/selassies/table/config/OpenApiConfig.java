@@ -40,15 +40,15 @@ public class OpenApiConfig {
                         new Schema<>().oneOf(List.of(ref(API_ERROR), ref(UNREADABLE_REQUEST_ERROR)))))
                 .addResponses("UnreadableRequest", error("The id or date could not be read.", ref(UNREADABLE_REQUEST_ERROR)))
                 .addResponses("NotFound", error("Nothing exists with that id.", ref(API_ERROR)))
-                .addResponses("TableTaken", error("The table is already reserved for an overlapping seating. "
-                        + "Choose another table or time.", ref(API_ERROR)))
-                .addResponses("TableTakenIfRefused", error("The table is already reserved for an overlapping seating. Returned "
+                .addResponses("TableTakenOrBookingCancelled", error("`TABLE_TAKEN`: the table is already reserved for an "
+                        + "overlapping seating. Choose another table or time. `BOOKING_CANCELLED`: an earlier request with "
+                        + "this key made a reservation that has since been cancelled. Use a new key to book again.",
+                        ref(API_ERROR)))
+                .addResponses("TableTakenIfRefused", error("`TABLE_TAKEN`: the table is already reserved for an overlapping seating. Returned "
                         + "only when `reservations.refuse-clashes-on-old-routes` is on. It is off by default, and the "
                         + "table is then double-booked.", ref(API_ERROR)))
-                .addResponses("Cancelled", error("An earlier request with this key made a reservation that has since been "
-                        + "cancelled. Use a new key to book again.", ref(API_ERROR)))
-                .addResponses("Unprocessable", error("The party is larger than the table (`fields.partySize`), or the key was "
-                        + "already used for a different request (`fields.Idempotency-Key`).", ref(API_ERROR)));
+                .addResponses("Unprocessable", error("`PARTY_TOO_LARGE`: the party is larger than the table. "
+                        + "`KEY_REUSED`: the key was already used for a different request.", ref(API_ERROR)));
         return new OpenAPI()
                 .info(new Info().title("Selassie's Table API").version("1.0.0")
                         .description("Tables, availability and reservations. To reserve a table safely over an unreliable "

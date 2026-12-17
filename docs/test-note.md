@@ -9,7 +9,7 @@ starter, which are unchanged.
 | --- | --- |
 | `ReservationApiTest`, `TableApiTest` | The starter's tests still pass, unedited |
 | `LegacyContractTest` | Existing response fields, error bodies and looser rules have not moved |
-| `ReserveTableApiTest` | The reserve route: `201`, replay, and each `400`, `404`, `409`, `410` and `422` |
+| `ReserveTableApiTest` | The reserve route: `201`, replay, and each `400`, `404`, `409` and `422` with its code |
 | `ReserveTableServiceTest` | Every retry rule, including expiry, cancellation and a failed save |
 | `ReserveTableRetryHttpTest` | The same request sent twice at once over real HTTP makes one booking |
 | `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and the old routes refusing a clash when the setting is on |
@@ -42,7 +42,7 @@ the suite.
 - **A lost reply on the network.** Tests send the request again; they do not cut the connection
   part-way through.
 - **Security.** There is no login to test, and history is open to anyone who can reach it.
-- **Error bodies in the spec.** Eleven chosen cases are checked against the expected shape. The
+- **Error bodies in the spec.** Ten chosen cases are checked against the expected shape. The
   rest rely on the file comparison, which shows that the file is current, not that it is right.
 - **Daylight saving.** Accra has none. A time zone that does could make a seating look an hour
   longer or shorter on two nights a year.

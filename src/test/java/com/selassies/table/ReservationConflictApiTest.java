@@ -34,6 +34,7 @@ class ReservationConflictApiTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.code").value("TABLE_TAKEN"))
                 .andExpect(jsonPath("$.message").value("Table 2 is already taken at 20:30 on 2026-12-12"))
                 .andExpect(jsonPath("$.fields").isEmpty());
 

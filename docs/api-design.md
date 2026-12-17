@@ -1,6 +1,6 @@
 # API design note: reserve a table
 
-Revision 3, after design and implementation reviews.
+Revision 4, after design and implementation reviews.
 
 Adds a reservation route that is safe to retry. Existing endpoints keep their requests,
 success responses and status codes. The old `POST` and `PUT` can also refuse a clash with
@@ -10,7 +10,7 @@ success responses and status codes. The old `POST` and `PUT` can also refuse a c
 
 | Method and path | Purpose | Success | Errors |
 | --- | --- | --- | --- |
-| `POST /api/tables/{tableId}/reservations` | Reserve a table | `201` + `Location` | `400`, `404`, `409`, `410`, `422` |
+| `POST /api/tables/{tableId}/reservations` | Reserve a table | `201` + `Location` | `400`, `404`, `409`, `422` |
 | `GET /api/reservations/{id}/history` | Every change to a reservation, even once cancelled | `200` | `400`, `404` |
 | `GET /api/availability?date=&time=&partySize=` | Free tables that fit the party, smallest first | `200` (empty list if none) | `400` |
 
@@ -31,14 +31,22 @@ and `Location` is the existing `/api/reservations/{id}`.
 | `201` | Reserved, or a replay of an earlier success | Show the confirmation |
 | `400` | Missing or invalid key or field, malformed JSON, time in the past | Correct the request |
 | `404` | The table does not exist | Choose another table |
-| `409` | The table is taken for an overlapping seating | Choose another table or time |
-| `410` | A retry of a booking that has since been cancelled | Tell the diner; a new booking needs a new key |
-| `422` | The party is larger than the table | Choose a larger table |
-| `422` | The key was already used for a different request | Fix the client: new booking, new key |
+| `409` `TABLE_TAKEN` | The table is taken for an overlapping seating | Choose another table or time |
+| `409` `BOOKING_CANCELLED` | A retry of a booking that has since been cancelled | Tell the diner; a new booking needs a new key |
+| `422` `PARTY_TOO_LARGE` | The party is larger than the table | Choose a larger table |
+| `422` `KEY_REUSED` | The key was already used for a different request | Fix the client: new booking, new key |
 
-Errors keep the API's current shape (`timestamp`, `status`, `error`, `message`, `fields`).
-On a `400` or `422`, `fields` names the input at fault, so the two `422`s can be told apart:
-`partySize` or `Idempotency-Key`.
+Errors keep the API's current shape (`timestamp`, `status`, `error`, `message`, `fields`). A `409`
+or `422` adds a `code`, as listed above. **Clients should act on the `code`, not only the
+status**: two errors share each of these statuses and need different reactions. Codes are part
+of the contract and will not be renamed, while messages may be reworded. On a `400` or `422`,
+`fields` names the input at fault. `400` and `404` have no `code`, because the old routes share
+those bodies.
+
+```json
+{"timestamp": "2026-12-20T10:15:00Z", "status": 409, "error": "Conflict", "code": "BOOKING_CANCELLED",
+ "message": "Reservation 3 was cancelled. Use a new Idempotency-Key to book again.", "fields": {}}
+```
 
 ## When the same request arrives twice
 
@@ -48,11 +56,11 @@ on every retry. The server stores the key with the request and the original resp
 | What arrives | Result |
 | --- | --- |
 | Same key, same request | The original `201`, body and `Location`, plus `Idempotency-Replayed: true` |
-| Same key, different request | `422` |
-| Different key, same table and overlapping time | `409` |
+| Same key, different request | `422` `KEY_REUSED` |
+| Different key, same table and overlapping time | `409` `TABLE_TAKEN` |
 | Same key, after an earlier error | Evaluated afresh: nothing was created, and the slot may now be free |
 | Same key, after the booking was changed | The original `201`; its `Location` shows the current booking |
-| Same key, after the booking was cancelled | `410`; nothing is booked, and no cancelled booking is confirmed |
+| Same key, after the booking was cancelled | `409` `BOOKING_CANCELLED`; nothing is booked, and no cancelled booking is confirmed |
 | Two copies at the same moment | The second waits for the first, then gets the replay |
 
 **The same request** means the same table id from the path, date, time, party size, name and
@@ -152,7 +160,7 @@ waitlist needs none. This contract does not change.
 | `tableId` in the body differs from the path, or `partySize` is `2.7` | `400` naming the field; nothing is booked |
 | Two threads, same key and request | One booking; both get the same `201`, one marked as a replay |
 | Two threads, different keys, one slot | One `201`, one `409` |
-| Retry after a cancel | `410`; the booking stays cancelled |
+| Retry after a cancel | `409` `BOOKING_CANCELLED`; the booking stays cancelled |
 | 19:00 and 21:00 on one table | Both `201` |
 | 23:00, then 23:30 and 00:30 the next day | `201`, then `409` and `409` |
 | Retry after the key expires | `409` while the booking stands |
@@ -160,7 +168,7 @@ waitlist needs none. This contract does not change.
 | Old `POST` or `PUT` onto an occupied slot, setting off | Booked as before, and logged |
 | Old `POST` or `PUT` onto an occupied slot, setting on | `409`, nothing changed |
 | Create, change and cancel through the old routes | Three history entries, still readable |
-| Each `400`, `404` and `422` above | The status and the named field |
+| Each `400`, `404` and `422` above | The status, with the `code` or named field where there is one |
 
 ## Known limits
 

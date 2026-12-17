@@ -93,23 +93,25 @@ Run it with another key and the table is taken:
 ```http
 HTTP/1.1 409
 
-{"timestamp":"...","status":409,"error":"Conflict","message":"Table 3 is already taken at 19:30 on 2027-01-15","fields":{}}
+{"timestamp":"...","status":409,"error":"Conflict","code":"TABLE_TAKEN","message":"Table 3 is already taken at 19:30 on 2027-01-15","fields":{}}
 ```
 
 ## Errors
 
-| Status | Meaning |
-| --- | --- |
-| `400` | An input is missing or invalid, or the time is in the past |
-| `404` | The table or reservation does not exist |
-| `409` | The table is taken for an overlapping seating |
-| `410` | A retry of a reservation that has since been cancelled. Use a new key to book again. |
-| `422` | The party is larger than the table, or the key was used for a different request |
+| Status | Code | Meaning |
+| --- | --- | --- |
+| `400` | | An input is missing or invalid, or the time is in the past |
+| `404` | | The table or reservation does not exist |
+| `409` | `TABLE_TAKEN` | The table is taken for an overlapping seating |
+| `409` | `BOOKING_CANCELLED` | A retry of a reservation that has since been cancelled. Use a new key to book again. |
+| `422` | `PARTY_TOO_LARGE` | The party is larger than the table |
+| `422` | `KEY_REUSED` | The key was already used for a different request |
 
-On a `400` or `422` from the new routes, `fields` names each input at fault:
+Decide what to do from `code`, because two errors share each of those statuses. On a `400` or
+`422` from the new routes, `fields` names each input at fault:
 
 ```json
-{"timestamp":"...","status":422,"error":"Unprocessable Content","message":"partySize must be at most 2 for this table","fields":{"partySize":"must be at most 2 for this table"}}
+{"timestamp":"...","status":422,"error":"Unprocessable Content","code":"PARTY_TOO_LARGE","message":"partySize must be at most 2 for this table","fields":{"partySize":"must be at most 2 for this table"}}
 ```
 
 The older routes return a shorter body, without `message` and `fields`, when the JSON or an id
