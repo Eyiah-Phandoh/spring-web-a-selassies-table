@@ -4,17 +4,27 @@ import com.selassies.table.config.ReservationProperties;
 import com.selassies.table.dto.ReservationHistoryResponse;
 import com.selassies.table.dto.ReservationRequest;
 import com.selassies.table.dto.ReservationResponse;
+import com.selassies.table.dto.ReserveTableRequest;
+import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.TableTakenException;
+import com.selassies.table.exception.UnprocessableRequestException;
+import com.selassies.table.model.DiningTable;
+import com.selassies.table.model.IdempotencyRecord;
 import com.selassies.table.model.Reservation;
 import com.selassies.table.model.ReservationHistoryEntry;
 import com.selassies.table.repository.DiningTableRepository;
+import com.selassies.table.repository.IdempotencyRepository;
 import com.selassies.table.repository.ReservationRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
@@ -24,7 +34,9 @@ public class ReservationService {
 
     private final ReservationRepository reservations;
     private final DiningTableRepository tables;
-    private final Duration seatingLength;
+    private final IdempotencyRepository keys;
+    private final Clock clock;
+    private final ReservationProperties properties;
 
     /**
      * Held by every write, so nothing can change between checking a reservation and saving it.
@@ -33,10 +45,12 @@ public class ReservationService {
     private final Lock writeLock = new ReentrantLock();
 
     public ReservationService(ReservationRepository reservations, DiningTableRepository tables,
-                              ReservationProperties properties) {
+                              IdempotencyRepository keys, Clock clock, ReservationProperties properties) {
         this.reservations = reservations;
         this.tables = tables;
-        this.seatingLength = properties.seatingLength();
+        this.keys = keys;
+        this.clock = clock;
+        this.properties = properties;
     }
 
     public List<ReservationResponse> list(LocalDate date) {
@@ -55,13 +69,61 @@ public class ReservationService {
     }
 
     public ReservationResponse create(ReservationRequest request) {
-        return locked(() -> toResponse(book(toReservation(null, request))));
+        return locked(() -> {
+            requireTable(request.tableId());
+            return toResponse(saveIfFree(toReservation(null, request)));
+        });
+    }
+
+    /**
+     * Reserves a table once per key. The key is checked before anything else, so a retry gets the
+     * original reservation back instead of clashing with it. Only a success is remembered: after a
+     * failure the key is unused and the client can retry with it.
+     */
+    public ReserveTableResult reserve(Long tableId, String key, ReserveTableRequest request) {
+        Reservation wanted = new Reservation(null, tableId, request.date(), request.time(),
+                request.partySize(), request.guestName(), request.phone());
+        return locked(() -> {
+            Instant now = clock.instant();
+            Optional<IdempotencyRecord> earlier = keys.findActive(key, now);
+            if (earlier.isPresent()) {
+                return replay(earlier.get(), wanted);
+            }
+            Reservation saved = reserve(wanted, now);
+            keys.save(new IdempotencyRecord(key, saved, now.plus(properties.keyLifetime())));
+            return new ReserveTableResult(toResponse(saved), false);
+        });
+    }
+
+    private static ReserveTableResult replay(IdempotencyRecord earlier, Reservation wanted) {
+        if (!earlier.original().hasSameDetailsAs(wanted)) {
+            throw new UnprocessableRequestException("Idempotency-Key", "was already used for a different request");
+        }
+        return new ReserveTableResult(toResponse(earlier.original()), true);
+    }
+
+    /** The reservation rules without the key, which belongs to the HTTP client. Call with the lock held. */
+    private Reservation reserve(Reservation wanted, Instant now) {
+        DiningTable table = requireTable(wanted.getTableId());
+        requireNotPast(wanted, LocalDateTime.ofInstant(now, properties.timeZone()));
+        if (wanted.getPartySize() > table.getSeats()) {
+            throw new UnprocessableRequestException("partySize", "must be at most " + table.getSeats() + " for this table");
+        }
+        return saveIfFree(wanted);
+    }
+
+    private static void requireNotPast(Reservation wanted, LocalDateTime now) {
+        if (wanted.getStart().isBefore(now)) {
+            String field = wanted.getDate().isBefore(now.toLocalDate()) ? "date" : "time";
+            throw new InvalidRequestException(field, "must not be in the past");
+        }
     }
 
     public ReservationResponse update(Long id, ReservationRequest request) {
         return locked(() -> {
             find(id);
-            return toResponse(book(toReservation(id, request)));
+            requireTable(request.tableId());
+            return toResponse(saveIfFree(toReservation(id, request)));
         });
     }
 
@@ -73,9 +135,8 @@ public class ReservationService {
         });
     }
 
-    /** Saves a new or changed reservation if its table exists and is free. Call with the lock held. */
-    private Reservation book(Reservation reservation) {
-        requireTable(reservation.getTableId());
+    /** Every new or changed reservation is saved here, whichever route it came from. Call with the lock held. */
+    private Reservation saveIfFree(Reservation reservation) {
         requireFree(reservation);
         return reservations.save(reservation);
     }
@@ -93,7 +154,7 @@ public class ReservationService {
 
     /** All seatings last equally long, so two overlap when they start less than one seating apart. */
     private boolean overlap(Reservation a, Reservation b) {
-        return Duration.between(a.getStart(), b.getStart()).abs().compareTo(seatingLength) < 0;
+        return Duration.between(a.getStart(), b.getStart()).abs().compareTo(properties.seatingLength()) < 0;
     }
 
     private <T> T locked(Supplier<T> write) {
@@ -113,10 +174,9 @@ public class ReservationService {
         return new NotFoundException("Reservation " + id + " not found");
     }
 
-    private void requireTable(Long tableId) {
-        if (!tables.existsById(tableId)) {
-            throw new NotFoundException("Table " + tableId + " not found");
-        }
+    private DiningTable requireTable(Long tableId) {
+        return tables.findById(tableId)
+                .orElseThrow(() -> new NotFoundException("Table " + tableId + " not found"));
     }
 
     private static Reservation toReservation(Long id, ReservationRequest request) {

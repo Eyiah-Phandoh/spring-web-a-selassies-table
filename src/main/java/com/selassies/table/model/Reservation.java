@@ -3,6 +3,7 @@ package com.selassies.table.model;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Objects;
 
 public class Reservation {
     private final Long id;
@@ -33,6 +34,16 @@ public class Reservation {
 
     public Reservation cancelled() {
         return new Reservation(id, tableId, date, time, partySize, guestName, phone, ReservationStatus.CANCELLED);
+    }
+
+    /** True if both ask for the same table, time, party and guest. Ignores id and status. */
+    public boolean hasSameDetailsAs(Reservation other) {
+        return Objects.equals(tableId, other.tableId)
+                && Objects.equals(date, other.date)
+                && Objects.equals(time, other.time)
+                && partySize == other.partySize
+                && Objects.equals(guestName, other.guestName)
+                && Objects.equals(phone, other.phone);
     }
 
     public Long getId() { return id; }

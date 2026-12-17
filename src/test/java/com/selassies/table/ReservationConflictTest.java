@@ -6,6 +6,7 @@ import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.TableTakenException;
 import com.selassies.table.repository.DiningTableRepository;
+import com.selassies.table.repository.IdempotencyRepository;
 import com.selassies.table.repository.ReservationRepository;
 import com.selassies.table.service.ReservationService;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -121,7 +123,7 @@ class ReservationConflictTest {
     }
 
     /** Starts all calls at the same moment and returns each one's result or exception. */
-    private static List<Object> runTogether(List<Callable<Object>> calls) throws Exception {
+    static List<Object> runTogether(List<Callable<Object>> calls) throws Exception {
         CyclicBarrier start = new CyclicBarrier(calls.size());
         try (ExecutorService threads = Executors.newFixedThreadPool(calls.size())) {
             List<Future<Object>> futures = new ArrayList<>();
@@ -144,8 +146,10 @@ class ReservationConflictTest {
     }
 
     private static ReservationService serviceWithSeatingOf(Duration length) {
-        return new ReservationService(new ReservationRepository(Clock.systemUTC()), new DiningTableRepository(),
-                new ReservationProperties(length));
+        Clock clock = Clock.systemUTC();
+        return new ReservationService(new ReservationRepository(clock), new DiningTableRepository(),
+                new IdempotencyRepository(), clock,
+                new ReservationProperties(length, ZoneOffset.UTC, Duration.ofHours(24)));
     }
 
     private static ReservationRequest request(long tableId, LocalDateTime start) {
