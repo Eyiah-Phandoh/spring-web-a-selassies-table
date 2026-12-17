@@ -14,10 +14,10 @@ import java.time.LocalTime;
 /** The path decides the table. A table id here is optional and only confirms it. */
 public record ReserveTableRequest(
         @Schema(description = "Optional. If sent, it must match the table in the path.", example = "3")
-        @JsonDeserialize(using = WholeNumber.AsLong.class) Long tableId,
+        @JsonDeserialize(using = StrictLongDeserializer.class) Long tableId,
         @Schema(example = "2030-12-24") @NotNull LocalDate date,
         @Schema(description = "In the restaurant's time zone", example = "19:30") @NotNull LocalTime time,
-        @Schema(example = "3") @JsonDeserialize(using = WholeNumber.AsInteger.class) @NotNull @Min(1) Integer partySize,
+        @Schema(example = "3") @JsonDeserialize(using = StrictIntegerDeserializer.class) @NotNull @Min(1) Integer partySize,
         @Schema(example = "Yaa Boateng") @NotBlank @Size(min = 1, max = 100) String guestName,
         @Schema(description = "10 digits, starting with 02 or 05", example = "0209988776")
         @NotNull @Pattern(regexp = "^0[25][0-9]{8}$", message = "must be 10 digits starting with 02 or 05")

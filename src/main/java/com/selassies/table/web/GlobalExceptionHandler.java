@@ -35,12 +35,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(TableTakenException.class)
     public ResponseEntity<ApiError> tableTaken(TableTakenException ex) {
-        return build(HttpStatus.CONFLICT, ErrorCode.TABLE_TAKEN, ex.getMessage(), Map.of());
+        return buildWithCode(HttpStatus.CONFLICT, ErrorCode.TABLE_TAKEN, ex.getMessage(), Map.of());
     }
 
     @ExceptionHandler(ReservationCancelledException.class)
     public ResponseEntity<ApiError> cancelled(ReservationCancelledException ex) {
-        return build(HttpStatus.CONFLICT, ErrorCode.BOOKING_CANCELLED, ex.getMessage(), Map.of());
+        return buildWithCode(HttpStatus.CONFLICT, ErrorCode.BOOKING_CANCELLED, ex.getMessage(), Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -57,16 +57,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UnprocessableRequestException.class)
     public ResponseEntity<ApiError> unprocessable(UnprocessableRequestException ex) {
-        return build(HttpStatus.UNPROCESSABLE_CONTENT, ex.getCode(), ex.getField() + " " + ex.getMessage(),
+        return buildWithCode(HttpStatus.UNPROCESSABLE_CONTENT, ex.getCode(), ex.getField() + " " + ex.getMessage(),
                 Map.of(ex.getField(), ex.getMessage()));
     }
 
     static ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {
-        return build(status, null, message, fields);
+        return buildWithCode(status, null, message, fields);
     }
 
-    private static ResponseEntity<ApiError> build(HttpStatus status, ErrorCode code, String message,
-                                                  Map<String, String> fields) {
+    private static ResponseEntity<ApiError> buildWithCode(HttpStatus status, ErrorCode code, String message,
+                                                          Map<String, String> fields) {
         return ResponseEntity.status(status)
                 .body(new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), code, message, fields));
     }
