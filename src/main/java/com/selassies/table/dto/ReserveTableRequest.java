@@ -11,7 +11,7 @@ import java.time.LocalTime;
 public record ReserveTableRequest(
         @NotNull LocalDate date,
         @NotNull LocalTime time,
-        @Min(1) int partySize,
+        @NotNull @Min(1) Integer partySize,
         @NotBlank String guestName,
         @NotBlank String phone) {
 

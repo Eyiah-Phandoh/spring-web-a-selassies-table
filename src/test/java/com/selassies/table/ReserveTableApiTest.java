@@ -1,0 +1,189 @@
+package com.selassies.table;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.json.JsonCompareMode;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.time.Clock;
+
+import static org.hamcrest.Matchers.aMapWithSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// The contract of the reserve route: every status in the design note.
+@SpringBootTest
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class ReserveTableApiTest {
+
+    private static final String BODY = """
+            {"date":"2026-12-24","time":"19:30","partySize":3,
+             "guestName":"Yaa Boateng","phone":"0209988776"}
+            """;
+    private static final String RESERVATION = """
+            {"id":3,"tableId":3,"date":"2026-12-24","time":"19:30:00","partySize":3,
+             "guestName":"Yaa Boateng","phone":"0209988776"}
+            """;
+
+    @TestConfiguration
+    static class FixedTime {
+        @Bean
+        @Primary
+        Clock testClock() { return new MutableClock("2026-12-20T09:00:00Z"); }
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void reservesATable() throws Exception {
+        reserve(3, "retry-test-a", BODY)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/reservations/3"))
+                .andExpect(header().doesNotExist("Idempotency-Replayed"))
+                .andExpect(content().json(RESERVATION, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void retryGetsTheSameResponseMarkedAsAReplay() throws Exception {
+        reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
+
+        reserve(3, "retry-test-a", BODY)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/reservations/3"))
+                .andExpect(header().string("Idempotency-Replayed", "true"))
+                .andExpect(content().json(RESERVATION, JsonCompareMode.STRICT));
+        mockMvc.perform(get("/api/reservations")).andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void reservationIsSharedWithTheExistingRoutes() throws Exception {
+        reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/reservations/3"))
+                .andExpect(status().isOk())
+                .andExpect(content().json(RESERVATION, JsonCompareMode.STRICT));
+        mockMvc.perform(delete("/api/reservations/3")).andExpect(status().isNoContent());
+        reserve(3, "retry-test-b", BODY).andExpect(status().isCreated());
+    }
+
+    @Test
+    void tableInThePathWinsOverOneInTheBody() throws Exception {
+        reserve(3, "retry-test-a", BODY.replace("{", "{\"tableId\":4,"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tableId").value(3));
+    }
+
+    @Test
+    void takenTableIsAConflict() throws Exception {
+        reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
+
+        reserve(3, "retry-test-b", BODY.replace("19:30", "21:00"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Table 3 is already taken at 21:00 on 2026-12-24"))
+                .andExpect(jsonPath("$.fields", aMapWithSize(0)));
+    }
+
+    @Test
+    void unknownTableIsNotFound() throws Exception {
+        reserve(99, "retry-test-a", BODY)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Table 99 not found"));
+    }
+
+    @Test
+    void partyLargerThanTheTableIsUnprocessable() throws Exception {
+        reserve(1, "retry-test-a", BODY)
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.message").value("partySize must be at most 2 for this table"))
+                .andExpect(jsonPath("$.fields.partySize").value("must be at most 2 for this table"));
+    }
+
+    @Test
+    void keyReusedForADifferentRequestIsUnprocessable() throws Exception {
+        reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
+
+        reserve(3, "retry-test-a", BODY.replace("19:30", "12:00"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.fields['Idempotency-Key']").value("was already used for a different request"));
+    }
+
+    @Test
+    void missingKeyIsRefused() throws Exception {
+        expectInvalid("Idempotency-Key", mockMvc.perform(post("/api/tables/3/reservations")
+                .contentType(MediaType.APPLICATION_JSON).content(BODY)));
+    }
+
+    @Test
+    void blankOrOversizedKeyIsRefused() throws Exception {
+        expectInvalid("Idempotency-Key", reserve(3, "  ", BODY));
+        expectInvalid("Idempotency-Key", reserve(3, "k".repeat(256), BODY));
+        reserve(3, "k".repeat(255), BODY).andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-12-24,  2026-12-19,   date",
+            "2026-12-24,  24/12/2026,   date",
+            "19:30,       half past 7,  time",
+            "3,           0,            partySize",
+            "Yaa Boateng, '   ',        guestName",
+            "0209988776,  '',           phone"})
+    void invalidFieldIsNamed(String valid, String invalid, String field) throws Exception {
+        String body = field.equals("partySize")
+                ? BODY.replace("\"partySize\":3", "\"partySize\":" + invalid)
+                : BODY.replace("\"" + valid + "\"", "\"" + invalid + "\"");
+
+        expectInvalid(field, reserve(3, "retry-test-a", body));
+    }
+
+    @Test
+    void everyMissingFieldIsNamed() throws Exception {
+        reserve(3, "retry-test-a", "{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid request"))
+                .andExpect(jsonPath("$.fields", aMapWithSize(5)))
+                .andExpect(jsonPath("$.fields.date").exists())
+                .andExpect(jsonPath("$.fields.time").exists())
+                .andExpect(jsonPath("$.fields.partySize").exists())
+                .andExpect(jsonPath("$.fields.guestName").exists())
+                .andExpect(jsonPath("$.fields.phone").exists());
+    }
+
+    @Test
+    void malformedOrMissingBodyIsRefused() throws Exception {
+        expectInvalid("body", reserve(3, "retry-test-a", "{not json"));
+        expectInvalid("body", reserve(3, "retry-test-a", ""));
+    }
+
+    @Test
+    void nonNumericIdsAreRefused() throws Exception {
+        expectInvalid("tableId", mockMvc.perform(post("/api/tables/window/reservations")
+                .header("Idempotency-Key", "retry-test-a").contentType(MediaType.APPLICATION_JSON).content(BODY)));
+        expectInvalid("id", mockMvc.perform(get("/api/reservations/abc/history")));
+    }
+
+    private ResultActions reserve(long tableId, String key, String body) throws Exception {
+        return mockMvc.perform(post("/api/tables/{tableId}/reservations", tableId)
+                .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static void expectInvalid(String field, ResultActions response) throws Exception {
+        response.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Invalid request"))
+                .andExpect(jsonPath("$.fields", aMapWithSize(1)))
+                .andExpect(jsonPath("$.fields['" + field + "']").isNotEmpty());
+    }
+}

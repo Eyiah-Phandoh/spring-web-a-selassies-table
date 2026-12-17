@@ -1,7 +1,9 @@
 package com.selassies.table.web;
 
+import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
 import com.selassies.table.exception.TableTakenException;
+import com.selassies.table.exception.UnprocessableRequestException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -34,7 +36,18 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Invalid request", fields);
     }
 
-    private ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> invalid(InvalidRequestException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Invalid request", Map.of(ex.getField(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(UnprocessableRequestException.class)
+    public ResponseEntity<ApiError> unprocessable(UnprocessableRequestException ex) {
+        return build(HttpStatus.UNPROCESSABLE_CONTENT, ex.getField() + " " + ex.getMessage(),
+                Map.of(ex.getField(), ex.getMessage()));
+    }
+
+    static ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {
         return ResponseEntity.status(status)
                 .body(new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message, fields));
     }
