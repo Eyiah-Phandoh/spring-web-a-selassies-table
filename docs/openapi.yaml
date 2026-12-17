@@ -337,7 +337,8 @@ paths:
         schema:
           type: integer
           format: int64
-      - description: "Chosen by the client, unique to this booking"
+      - description: "Chosen by the client, unique to this booking. A UUID is a good\
+          \ choice."
         example: example-booking-1
         in: header
         name: Idempotency-Key
@@ -346,6 +347,7 @@ paths:
           type: string
           maxLength: 255
           minLength: 1
+          pattern: "^[A-Za-z0-9._:-]*$"
       requestBody:
         content:
           application/json:
@@ -499,6 +501,8 @@ components:
           format: date
         guestName:
           type: string
+          description: "Length and characters are not checked on this route, unlike\
+            \ `ReserveTableRequest`"
           minLength: 1
         partySize:
           type: integer
@@ -506,6 +510,7 @@ components:
           minimum: 1
         phone:
           type: string
+          description: "The format is not checked on this route, unlike `ReserveTableRequest`"
           minLength: 1
         tableId:
           type: integer
@@ -551,9 +556,11 @@ components:
           example: 2030-12-24
         guestName:
           type: string
+          description: "Any script, without control characters or line breaks"
           example: Yaa Boateng
           maxLength: 100
           minLength: 1
+          pattern: "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$"
         partySize:
           type: integer
           format: int32

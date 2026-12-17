@@ -24,7 +24,8 @@ Idempotency-Key: <uuid-generated-by-the-client>
 This route has its own request body. **The path decides the table.** A `tableId` in the body is
 optional, and one that differs from the path gets `400`: booking either table could be wrong.
 `partySize` and `tableId` must be whole numbers, so `2.7` is refused, not cut to 2.
-Names are limited to 100 characters, and a phone number must be 10 digits starting with 02 or 05.
+Names are limited to 100 characters, without control characters or line breaks, and a phone number
+must be 10 digits starting with 02 or 05. The old routes check neither, and the spec says so.
 The response is the existing reservation representation,
 and `Location` is the existing `/api/reservations/{id}`.
 
@@ -52,8 +53,8 @@ those bodies.
 
 ## When the same request arrives twice
 
-The client creates one `Idempotency-Key` per booking, of up to 255 characters, and sends it
-on every retry. The server stores the key with the request and the reservation it made.
+The client creates one `Idempotency-Key` per booking and sends it on every retry. A key has up
+to 255 characters, using only letters, digits and `-`, `_`, `.`, `:`, so a UUID is a good choice. The server stores the key with the request and the reservation it made.
 
 | What arrives | Result |
 | --- | --- |

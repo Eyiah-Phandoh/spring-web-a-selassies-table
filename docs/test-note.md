@@ -1,6 +1,6 @@
 # Test note
 
-Run everything with `mvn test`. There are 160 tests, including the 13 that came with the
+Run everything with `mvn test`. There are 173 tests, including the 13 that came with the
 starter, which are unchanged.
 
 ## What is covered

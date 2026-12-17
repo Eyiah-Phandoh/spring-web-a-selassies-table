@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -213,6 +215,31 @@ class ReserveTableApiTest {
         // Surrounding spaces are trimmed first, so they do not count.
         reserve(3, "retry-test-a", BODY.replace("Yaa Boateng", " " + "n".repeat(100) + " "))
                 .andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Yaa\\nBoateng", "Yaa\\r\\nBoateng", "Yaa\\tBoateng", "Yaa\\u0000Boateng",
+            "Yaa\\u001b[31m", "Yaa\\u0085Boateng", "Yaa\\u2028Boateng"})
+    void namesWithControlCharactersAreRefused(String name) throws Exception {
+        expectInvalid("guestName", reserve(3, "retry-test-a", BODY.replace("Yaa Boateng", name))
+                .andExpect(jsonPath("$.fields.guestName").value("must not contain control characters")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Nana Ama O'Brien-Mensah", "Kɔfi Ɛsi", "李雷", "José"})
+    void ordinaryNamesInAnyScriptAreAccepted(String name) throws Exception {
+        reserve(3, "retry-test-a", BODY.replace("Yaa Boateng", name))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.guestName").value(name));
+    }
+
+    @Test
+    void keysMayUseOnlySafeCharacters() throws Exception {
+        for (String key : List.of("two words", "\"quoted\"", "clé", "a/b", "a;b", "a\tb")) {
+            expectInvalid("Idempotency-Key", reserve(3, key, BODY));
+        }
+        reserve(3, UUID.randomUUID().toString(), BODY).andExpect(status().isCreated());
+        reserve(4, "Az09._:-", BODY).andExpect(status().isCreated());
     }
 
     @ParameterizedTest

@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -50,8 +51,11 @@ public class TableReservationController {
     @PostMapping
     public ResponseEntity<ReservationResponse> reserve(
             @PathVariable Long tableId,
-            @Parameter(description = "Chosen by the client, unique to this booking", example = "example-booking-1")
-            @RequestHeader("Idempotency-Key") @NotBlank @Size(min = 1, max = 255) String idempotencyKey,
+            @Parameter(description = "Chosen by the client, unique to this booking. A UUID is a good choice.",
+                    example = "example-booking-1")
+            @RequestHeader("Idempotency-Key") @NotBlank @Size(min = 1, max = 255)
+            @Pattern(regexp = "^[A-Za-z0-9._:-]*$", message = "must contain only letters, digits and - _ . :")
+            String idempotencyKey,
             @Valid @RequestBody ReserveTableRequest request) {
         ReserveTableResult result = service.reserve(tableId, idempotencyKey, request);
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()

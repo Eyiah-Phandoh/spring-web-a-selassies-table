@@ -97,6 +97,19 @@ class OpenApiContractTest {
     }
 
     @Test
+    void looserRulesOfTheOldRoutesAreDocumented() {
+        Map<String, Object> newRoute = JsonPath.read(spec, "$.components.schemas.ReserveTableRequest.properties");
+        Map<String, Object> oldRoutes = JsonPath.read(spec, "$.components.schemas.ReservationRequest.properties");
+
+        for (String field : List.of("guestName", "phone")) {
+            assertThat(JsonPath.<Map<String, Object>>read(newRoute, "$." + field)).containsKey("pattern");
+            assertThat(JsonPath.<Map<String, Object>>read(oldRoutes, "$." + field)).doesNotContainKey("pattern");
+            assertThat(JsonPath.<String>read(oldRoutes, "$." + field + ".description"))
+                    .contains("not checked on this route");
+        }
+    }
+
+    @Test
     void reserveDocumentsItsHeaders() {
         Map<String, Object> reserve = operation("post", "/api/tables/{tableId}/reservations");
 

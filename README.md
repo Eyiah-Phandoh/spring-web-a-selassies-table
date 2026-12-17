@@ -76,7 +76,9 @@ Location: http://localhost:8080/api/reservations/3
 {"id":3,"tableId":3,"date":"2030-01-15","time":"19:30:00","partySize":3,"guestName":"Yaa Boateng","phone":"0209988776"}
 ```
 
-The phone number must be 10 digits starting with 02 or 05. The older routes do not check this.
+The phone number must be 10 digits starting with 02 or 05, and the name must not contain line breaks
+or other control characters. The older routes do not check these. A key may use letters, digits and
+`-`, `_`, `.`, `:`.
 The body may repeat `tableId`, but it must match the path.
 
 Run the same command again, as an app would after a timeout. The response is the same, with

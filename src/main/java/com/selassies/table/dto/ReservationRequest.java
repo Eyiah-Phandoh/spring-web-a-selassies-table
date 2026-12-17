@@ -13,6 +13,8 @@ public record ReservationRequest(
         @NotNull LocalDate date,
         @NotNull LocalTime time,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) @Min(1) int partySize,
+        @Schema(description = "Length and characters are not checked on this route, unlike `ReserveTableRequest`")
         @NotBlank String guestName,
+        @Schema(description = "The format is not checked on this route, unlike `ReserveTableRequest`")
         @NotBlank String phone) {
 }
