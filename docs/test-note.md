@@ -10,7 +10,7 @@ starter, which are unchanged.
 | `ReservationApiTest`, `TableApiTest` | The starter's tests still pass, unedited |
 | `LegacyContractTest` | Existing response fields, error bodies and looser rules have not moved |
 | `ReserveTableApiTest` | The reserve route: `201`, replay, and each `400`, `404`, `409` and `422` with its code |
-| `ReserveTableServiceTest` | Every retry rule, including expiry, cancellation and a failed save |
+| `ReserveTableServiceTest` | Every retry rule, including a change, a cancellation, expiry and a failed save |
 | `ReserveTableRetryHttpTest` | The same request sent twice at once over real HTTP makes one booking |
 | `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and old and new routes refusing a table taken through the other |
 | `ReservationHistoryApiTest` | A changed and cancelled booking can be reconstructed |

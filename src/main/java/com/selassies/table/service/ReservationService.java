@@ -82,7 +82,7 @@ public class ReservationService {
 
     /**
      * Reserves a table once per key. The key is checked before anything else, so a retry gets the
-     * original reservation back instead of clashing with it. Only a success is remembered: after a
+     * reservation it made back instead of clashing with it. Only a success is remembered: after a
      * failure the key is unused and the client can retry with it.
      */
     public ReserveTableResult reserve(Long tableId, String key, ReserveTableRequest request) {
@@ -103,18 +103,20 @@ public class ReservationService {
         });
     }
 
-    /** Confirms the original reservation only while it stands, so a retry never confirms a cancelled one. */
+    /**
+     * Returns the reservation as it stands now, so a retry never confirms details that have since
+     * changed, or a cancelled reservation. The comparison is with the original request, because that
+     * is what the client sends again.
+     */
     private ReserveTableResult replay(IdempotencyRecord earlier, Reservation wanted) {
         if (!earlier.original().hasSameDetailsAs(wanted)) {
             throw new UnprocessableRequestException(ErrorCode.KEY_REUSED,
                     "Idempotency-Key", "was already used for a different request");
         }
         Long id = earlier.original().getId();
-        if (reservations.findById(id).isEmpty()) {
-            throw new ReservationCancelledException("Reservation " + id
-                    + " was cancelled. Use a new Idempotency-Key to book again.");
-        }
-        return new ReserveTableResult(toResponse(earlier.original()), true);
+        Reservation current = reservations.findById(id).orElseThrow(() -> new ReservationCancelledException(
+                "Reservation " + id + " was cancelled. Use a new Idempotency-Key to book again."));
+        return new ReserveTableResult(toResponse(current), true);
     }
 
     /** The reservation rules without the key, which belongs to the HTTP client. Call with the lock held. */

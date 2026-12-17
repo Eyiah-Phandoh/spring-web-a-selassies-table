@@ -11,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
@@ -87,16 +88,22 @@ class ReserveTableApiTest {
     }
 
     @Test
-    void locationOfAReplayStillWorksAfterAChange() throws Exception {
+    void retryAfterAChangeConfirmsTheChangedReservation() throws Exception {
         reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
         mockMvc.perform(put("/api/reservations/3").contentType(MediaType.APPLICATION_JSON)
-                .content(BODY.replace("{", "{\"tableId\":3,").replace("19:30", "20:00"))).andExpect(status().isOk());
+                        .content(BODY.replace("{", "{\"tableId\":3,").replace("19:30", "20:00")
+                                .replace("\"partySize\":3", "\"partySize\":4")))
+                .andExpect(status().isOk());
 
-        String location = reserve(3, "retry-test-a", BODY)
+        MockHttpServletResponse retry = reserve(3, "retry-test-a", BODY)
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Idempotency-Replayed", "true"))
-                .andReturn().getResponse().getHeader("Location");
-        mockMvc.perform(get(location)).andExpect(status().isOk()).andExpect(jsonPath("$.time").value("20:00:00"));
+                .andExpect(jsonPath("$.time").value("20:00:00"))
+                .andExpect(jsonPath("$.partySize").value(4))
+                .andReturn().getResponse();
+        mockMvc.perform(get(retry.getHeader("Location")))
+                .andExpect(status().isOk())
+                .andExpect(content().json(retry.getContentAsString(), JsonCompareMode.STRICT));
     }
 
     @Test

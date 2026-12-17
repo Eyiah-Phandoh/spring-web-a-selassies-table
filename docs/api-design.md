@@ -51,21 +51,22 @@ those bodies.
 ## When the same request arrives twice
 
 The client creates one `Idempotency-Key` per booking, of up to 255 characters, and sends it
-on every retry. The server stores the key with the request and the original response.
+on every retry. The server stores the key with the request and the reservation it made.
 
 | What arrives | Result |
 | --- | --- |
-| Same key, same request | The original `201`, body and `Location`, plus `Idempotency-Replayed: true` |
+| Same key, same request | `201` with the same `Location` and the reservation as it stands now, plus `Idempotency-Replayed: true` |
 | Same key, different request | `422` `KEY_REUSED` |
 | Different key, same table and overlapping time | `409` `TABLE_TAKEN` |
 | Same key, after an earlier error | Evaluated afresh: nothing was created, and the slot may now be free |
-| Same key, after the booking was changed | The original `201`; its `Location` shows the current booking |
+| Same key, after the booking was changed | `201` with the changed details, so the diner never sees an out-of-date time |
 | Same key, after the booking was cancelled | `409` `BOOKING_CANCELLED`; nothing is booked, and no cancelled booking is confirmed |
 | Two copies at the same moment | The second waits for the first, then gets the replay |
 
 **The same request** means the same table id from the path, date, time, party size, name and
 phone. Names and phone numbers are trimmed at both ends before they are validated, compared
-or stored. JSON formatting and field order do not matter.
+or stored. JSON formatting and field order do not matter. A retry is compared with
+the original request even after the booking has changed, because that is what the client resends.
 
 **Key lifetime.** A key lasts 24 hours from the booking (configurable). An expired key is
 ignored from that moment, and an hourly cleanup deletes it. A later retry is a new request:
@@ -156,6 +157,7 @@ waitlist needs none. This contract does not change.
 | Two threads, same key and request | One booking; both get the same `201`, one marked as a replay |
 | Two threads, different keys, one slot | One `201`, one `409` |
 | Retry after a cancel | `409` `BOOKING_CANCELLED`; the booking stays cancelled |
+| Retry after a change | `201` with the changed time and party size, matching its `Location` |
 | `PUT` onto the booking's own slot | `200`; it does not clash with itself |
 | An old `PUT` and a new `POST` race for one slot | One winner; the other gets `409` and changes nothing |
 | `PUT` on a cancelled booking | `404`; nothing is added to its history |

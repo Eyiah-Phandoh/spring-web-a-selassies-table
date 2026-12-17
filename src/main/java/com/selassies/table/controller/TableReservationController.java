@@ -33,9 +33,9 @@ public class TableReservationController {
 
     @Operation(summary = "Reserve a table, safely repeatable", description = """
             Send one new `Idempotency-Key` per booking and repeat it on every retry. A retry within 24 hours gets \
-            the original `201` response back and never makes a second reservation. If the reservation has since \
+            `201` with the reservation as it stands now, and never makes a second one. If the reservation has since \
             been cancelled, the retry gets `409` with the code `BOOKING_CANCELLED`.""")
-    @ApiResponse(responseCode = "201", description = "Reserved, or the original response to an earlier request with this key",
+    @ApiResponse(responseCode = "201", description = "Reserved, or the current state of the reservation already made with this key",
             useReturnTypeSchema = true,
             headers = {
                     @Header(name = "Location", description = "URL of the reservation", schema = @Schema(type = "string")),

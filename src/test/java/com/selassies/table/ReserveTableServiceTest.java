@@ -138,13 +138,14 @@ class ReserveTableServiceTest {
     }
 
     @Test
-    void retryAfterAChangeGetsTheOriginalAndKeepsTheChange() {
-        ReservationResponse original = service.reserve(3L, "key-1", REQUEST).reservation();
-        service.update(original.id(), new ReservationRequest(
-                3L, DAY, LocalTime.of(20, 0), 4, "Yaa Boateng", "0209988776"));
+    void retryAfterAChangeGetsTheReservationAsItStandsNow() {
+        Long id = service.reserve(3L, "key-1", REQUEST).reservation().id();
+        ReservationResponse changed = service.update(id, new ReservationRequest(
+                4L, DAY, LocalTime.of(20, 0), 5, "Yaa Boateng", "0209988776"));
 
-        assertThat(service.reserve(3L, "key-1", REQUEST)).isEqualTo(new ReserveTableResult(original, true));
-        assertThat(service.get(original.id()).time()).isEqualTo(LocalTime.of(20, 0));
+        assertThat(service.reserve(3L, "key-1", REQUEST)).isEqualTo(new ReserveTableResult(changed, true));
+        assertThat(service.list(DAY)).containsExactly(changed);
+        assertThat(service.history(id)).hasSize(2);
     }
 
     @Test

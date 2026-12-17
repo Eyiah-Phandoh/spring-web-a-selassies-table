@@ -326,8 +326,8 @@ paths:
   /api/tables/{tableId}/reservations:
     post:
       description: "Send one new `Idempotency-Key` per booking and repeat it on every\
-        \ retry. A retry within 24 hours gets the original `201` response back and\
-        \ never makes a second reservation. If the reservation has since been cancelled,\
+        \ retry. A retry within 24 hours gets `201` with the reservation as it stands\
+        \ now, and never makes a second one. If the reservation has since been cancelled,\
         \ the retry gets `409` with the code `BOOKING_CANCELLED`."
       operationId: reserve
       parameters:
@@ -358,8 +358,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReservationResponse"
-          description: "Reserved, or the original response to an earlier request with\
-            \ this key"
+          description: "Reserved, or the current state of the reservation already\
+            \ made with this key"
           headers:
             Idempotency-Replayed:
               description: "`true` on a replay, otherwise absent"

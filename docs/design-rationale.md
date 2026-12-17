@@ -16,7 +16,7 @@ never book twice, and tell the diner that the first attempt succeeded.
 | Conflict check only | No | "Table taken", although the booking is theirs |
 | Match on the details | No | Correct, until someone cancels and deliberately rebooks |
 | `PUT` with a client-chosen id | No | Correct, but ids are numbers issued by the server today |
-| **`Idempotency-Key` header** | **No** | **The original confirmation** |
+| **`Idempotency-Key` header** | **No** | **Their booking is confirmed** |
 
 Only the client knows whether a request is a retry or a new booking. The key is how it says so.
 
@@ -28,8 +28,9 @@ Only the client knows whether a request is a retry or a new booking. The key is 
   deserves a fresh answer.
 - **A replay confirms only a booking that still stands.** After a cancellation it gets
   `409` with the code `BOOKING_CANCELLED`: nothing is booked again, and the diner is not sent a confirmation, with a dead `Location`,
-  for a table they no longer have. After a change it gets the original response, whose
-  `Location` shows the current booking.
+  for a table they no longer have. After a change it gets the booking as it
+  stands now. Repeating the original response would be simpler to describe, but the app shows
+  the body, so the diner could be told 19:30 for a table booked at 20:00.
 - **Keys last 24 hours.** That is far longer than an app keeps retrying, and it stops keys
   piling up for ever.
 

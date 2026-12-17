@@ -87,6 +87,8 @@ Location: http://localhost:8080/api/reservations/3
 Idempotency-Replayed: true
 ```
 
+If the reservation has been changed in the meantime, the retry shows the changed details.
+
 Run it with another key and the table is taken:
 
 ```http
