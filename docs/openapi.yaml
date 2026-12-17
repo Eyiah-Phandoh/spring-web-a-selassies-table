@@ -1,0 +1,605 @@
+openapi: 3.1.0
+info:
+  description: "Tables, availability and reservations. To reserve a table safely over\
+    \ an unreliable connection, use `POST /api/tables/{tableId}/reservations` with\
+    \ an `Idempotency-Key`."
+  title: Selassie's Table API
+  version: 1.0.0
+servers:
+- url: /
+paths:
+  /api/availability:
+    get:
+      description: "Advisory only: it holds nothing, and a table can be taken a moment\
+        \ later. Only reserving decides."
+      operationId: availability
+      parameters:
+      - example: 2026-12-24
+        in: query
+        name: date
+        required: true
+        schema:
+          type: string
+          format: date
+      - description: In the restaurant's time zone
+        example: 19:30
+        in: query
+        name: time
+        required: true
+        schema:
+          type: string
+          format: time-local
+      - example: 3
+        in: query
+        name: partySize
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TableResponse"
+          description: Free tables that fit the party. Empty if there are none.
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+      summary: "List the tables a party could reserve, smallest first"
+      tags:
+      - availability-controller
+  /api/reservations:
+    get:
+      operationId: list_1
+      parameters:
+      - in: query
+        name: date
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReservationResponse"
+          description: "Current reservations, without cancelled ones"
+        "400":
+          $ref: "#/components/responses/UnreadableRequest"
+      summary: "List reservations, optionally for one date"
+      tags:
+      - reservation-controller
+    post:
+      description: "A retry of a successful request gets `409`, because the first\
+        \ attempt already holds the table. Use `POST /api/tables/{tableId}/reservations`\
+        \ to have retries recognised."
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservationRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+          description: Reservation made
+          headers:
+            Location:
+              description: URL of the new resource
+              schema:
+                type: string
+              style: simple
+        "400":
+          $ref: "#/components/responses/InvalidOrUnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/TableTaken"
+      summary: "Make a reservation, without retry protection"
+      tags:
+      - reservation-controller
+  /api/reservations/{id}:
+    delete:
+      description: Frees the table. The reservation's history is kept and stays readable.
+      operationId: delete_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Reservation cancelled
+        "400":
+          $ref: "#/components/responses/UnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      summary: Cancel a reservation
+      tags:
+      - reservation-controller
+    get:
+      operationId: get_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+          description: The reservation
+        "400":
+          $ref: "#/components/responses/UnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      summary: Fetch one reservation
+      tags:
+      - reservation-controller
+    put:
+      operationId: update_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+          description: The changed reservation
+        "400":
+          $ref: "#/components/responses/InvalidOrUnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/TableTaken"
+      summary: Change a reservation
+      tags:
+      - reservation-controller
+  /api/reservations/{id}/history:
+    get:
+      description: Still available after the reservation is cancelled.
+      operationId: history
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReservationHistoryResponse"
+          description: The reservation's changes
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      summary: "List every change to a reservation, oldest first"
+      tags:
+      - reservation-history-controller
+  /api/tables:
+    get:
+      operationId: list
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TableResponse"
+          description: All tables
+      summary: List the tables
+      tags:
+      - table-controller
+    post:
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableResponse"
+          description: Table added
+          headers:
+            Location:
+              description: URL of the new resource
+              schema:
+                type: string
+              style: simple
+        "400":
+          $ref: "#/components/responses/InvalidOrUnreadableRequest"
+      summary: Add a table
+      tags:
+      - table-controller
+  /api/tables/{id}:
+    delete:
+      operationId: delete
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Table removed
+        "400":
+          $ref: "#/components/responses/UnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      summary: Remove a table
+      tags:
+      - table-controller
+    get:
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableResponse"
+          description: The table
+        "400":
+          $ref: "#/components/responses/UnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      summary: Fetch one table
+      tags:
+      - table-controller
+    put:
+      operationId: update
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TableRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TableResponse"
+          description: The changed table
+        "400":
+          $ref: "#/components/responses/InvalidOrUnreadableRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      summary: Change a table
+      tags:
+      - table-controller
+  /api/tables/{tableId}/reservations:
+    post:
+      description: "Send one new `Idempotency-Key` per booking and repeat it on every\
+        \ retry. A retry within 24 hours gets the original `201` response back and\
+        \ never makes a second reservation, even if the first has since been changed\
+        \ or cancelled."
+      operationId: reserve
+      parameters:
+      - in: path
+        name: tableId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Chosen by the client, unique to this booking"
+        example: example-booking-1
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReserveTableRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+          description: "Reserved, or the original response to an earlier request with\
+            \ this key"
+          headers:
+            Idempotency-Replayed:
+              description: "`true` on a replay, otherwise absent"
+              schema:
+                type: string
+                enum:
+                - "true"
+              style: simple
+            Location:
+              description: URL of the reservation
+              schema:
+                type: string
+              style: simple
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/TableTaken"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+      summary: "Reserve a table, safely repeatable"
+      tags:
+      - table-reservation-controller
+components:
+  responses:
+    InvalidOrUnreadableRequest:
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: "#/components/schemas/ApiError"
+            - $ref: "#/components/schemas/UnreadableRequestError"
+      description: "A field is invalid (`ApiError`), or the JSON or the id could not\
+        \ be read (`UnreadableRequestError`)."
+    InvalidRequest:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: An input is missing or invalid. `fields` names each one at fault.
+    NotFound:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: Nothing exists with that id.
+    TableTaken:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: The table is already reserved for an overlapping seating. Choose
+        another table or time.
+    Unprocessable:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: "The party is larger than the table (`fields.partySize`), or the\
+        \ key was already used for a different request (`fields.Idempotency-Key`)."
+    UnreadableRequest:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/UnreadableRequestError"
+      description: The id or date could not be read.
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        message:
+          type: string
+        status:
+          type: integer
+          format: int32
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - error
+      - fields
+      - message
+      - status
+      - timestamp
+    ReservationHistoryResponse:
+      type: object
+      properties:
+        action:
+          type: string
+          enum:
+          - CREATED
+          - CHANGED
+          - CANCELLED
+        after:
+          anyOf:
+          - $ref: "#/components/schemas/ReservationResponse"
+          - type: "null"
+          description: New values. Null when the reservation was cancelled.
+        at:
+          type: string
+          format: date-time
+        before:
+          anyOf:
+          - $ref: "#/components/schemas/ReservationResponse"
+          - type: "null"
+          description: Old values. Null when the reservation was created.
+    ReservationRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        guestName:
+          type: string
+          minLength: 1
+        partySize:
+          type: integer
+          format: int32
+          minimum: 1
+        phone:
+          type: string
+          minLength: 1
+        tableId:
+          type: integer
+          format: int64
+        time:
+          type: string
+          format: time-local
+      required:
+      - date
+      - guestName
+      - partySize
+      - phone
+      - tableId
+      - time
+    ReservationResponse:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        guestName:
+          type: string
+        id:
+          type: integer
+          format: int64
+        partySize:
+          type: integer
+          format: int32
+        phone:
+          type: string
+        tableId:
+          type: integer
+          format: int64
+        time:
+          type: string
+          format: time-local
+    ReserveTableRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          example: 2026-12-24
+        guestName:
+          type: string
+          example: Yaa Boateng
+          minLength: 1
+        partySize:
+          type: integer
+          format: int32
+          example: 3
+          minimum: 1
+        phone:
+          type: string
+          example: "0209988776"
+          minLength: 1
+        time:
+          type: string
+          format: time-local
+          description: In the restaurant's time zone
+          example: 19:30
+      required:
+      - date
+      - guestName
+      - partySize
+      - phone
+      - time
+    TableRequest:
+      type: object
+      properties:
+        area:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+        seats:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - area
+      - label
+      - seats
+    TableResponse:
+      type: object
+      properties:
+        area:
+          type: string
+        id:
+          type: integer
+          format: int64
+        label:
+          type: string
+        seats:
+          type: integer
+          format: int32
+    UnreadableRequestError:
+      type: object
+      properties:
+        error:
+          type: string
+        path:
+          type: string
+        status:
+          type: integer
+          format: int32
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - error
+      - path
+      - status
+      - timestamp

@@ -4,6 +4,11 @@ import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.dto.ReserveTableRequest;
 import com.selassies.table.service.ReservationService;
 import com.selassies.table.service.ReserveTableResult;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -26,10 +31,25 @@ public class TableReservationController {
 
     public TableReservationController(ReservationService service) { this.service = service; }
 
+    @Operation(summary = "Reserve a table, safely repeatable", description = """
+            Send one new `Idempotency-Key` per booking and repeat it on every retry. A retry within 24 hours gets \
+            the original `201` response back and never makes a second reservation, even if the first has since \
+            been changed or cancelled.""")
+    @ApiResponse(responseCode = "201", description = "Reserved, or the original response to an earlier request with this key",
+            useReturnTypeSchema = true,
+            headers = {
+                    @Header(name = "Location", description = "URL of the reservation", schema = @Schema(type = "string")),
+                    @Header(name = "Idempotency-Replayed", description = "`true` on a replay, otherwise absent",
+                            schema = @Schema(type = "string", allowableValues = "true"))})
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/InvalidRequest")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/TableTaken")
+    @ApiResponse(responseCode = "422", ref = "#/components/responses/Unprocessable")
     @PostMapping
     public ResponseEntity<ReservationResponse> reserve(
             @PathVariable Long tableId,
-            @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 255) String idempotencyKey,
+            @Parameter(description = "Chosen by the client, unique to this booking", example = "example-booking-1")
+            @RequestHeader("Idempotency-Key") @NotBlank @Size(min = 1, max = 255) String idempotencyKey,
             @Valid @RequestBody ReserveTableRequest request) {
         ReserveTableResult result = service.reserve(tableId, idempotencyKey, request);
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
