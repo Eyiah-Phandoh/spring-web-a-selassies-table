@@ -1,6 +1,6 @@
 # API design note: reserve a table
 
-Revision 2, after design review.
+Revision 2, after design review. Wording updated to match what was built.
 
 Adds a reservation route that is safe to retry. Existing endpoints keep their requests,
 success responses and status codes, with one addition: the old `POST` and `PUT` now refuse
@@ -40,8 +40,8 @@ On a `400` or `422`, `fields` names the input at fault, so the two `422`s can be
 
 ## When the same request arrives twice
 
-The client creates one `Idempotency-Key` per booking and sends it on every retry. The
-server stores the key with the request and the original response.
+The client creates one `Idempotency-Key` per booking, of up to 255 characters, and sends it
+on every retry. The server stores the key with the request and the original response.
 
 | What arrives | Result |
 | --- | --- |
@@ -62,8 +62,9 @@ while the booking stands it gets `409` (or `400` once the time has passed), so t
 no duplicate. If the booking was cancelled and the slot is free, it would make a new booking,
 so clients must stop retrying within 24 hours.
 
-**Failures release the key.** If anything fails after the key is stored, the key is released
-and no booking is kept, so the client can retry with the same key.
+**Failures release the key.** The key is stored only once the booking has been saved, so a
+request that fails at any point leaves neither behind, and the client can retry with the same
+key.
 
 **Why a required key?** A `409` alone would stop the duplicate, but tell a diner whose
 booking succeeded that the table is taken. Matching on details cannot tell a retry from
