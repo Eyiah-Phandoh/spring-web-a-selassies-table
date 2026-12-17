@@ -100,6 +100,7 @@ HTTP/1.1 409
 | `400` | An input is missing or invalid, or the time is in the past |
 | `404` | The table or reservation does not exist |
 | `409` | The table is taken for an overlapping seating |
+| `410` | A retry of a reservation that has since been cancelled. Use a new key to book again. |
 | `422` | The party is larger than the table, or the key was used for a different request |
 
 On a `400` or `422` from the new routes, `fields` names each input at fault:

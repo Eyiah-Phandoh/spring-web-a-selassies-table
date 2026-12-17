@@ -8,6 +8,7 @@ import com.selassies.table.dto.ReserveTableRequest;
 import com.selassies.table.dto.TableResponse;
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
+import com.selassies.table.exception.ReservationCancelledException;
 import com.selassies.table.exception.TableTakenException;
 import com.selassies.table.exception.UnprocessableRequestException;
 import com.selassies.table.model.DiningTable;
@@ -98,9 +99,15 @@ public class ReservationService {
         });
     }
 
-    private static ReserveTableResult replay(IdempotencyRecord earlier, Reservation wanted) {
+    /** Confirms the original reservation only while it stands, so a retry never confirms a cancelled one. */
+    private ReserveTableResult replay(IdempotencyRecord earlier, Reservation wanted) {
         if (!earlier.original().hasSameDetailsAs(wanted)) {
             throw new UnprocessableRequestException("Idempotency-Key", "was already used for a different request");
+        }
+        Long id = earlier.original().getId();
+        if (reservations.findById(id).isEmpty()) {
+            throw new ReservationCancelledException("Reservation " + id
+                    + " was cancelled. Use a new Idempotency-Key to book again.");
         }
         return new ReserveTableResult(toResponse(earlier.original()), true);
     }

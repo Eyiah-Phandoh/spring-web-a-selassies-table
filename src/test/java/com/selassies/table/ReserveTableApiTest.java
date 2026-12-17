@@ -68,6 +68,36 @@ class ReserveTableApiTest {
     }
 
     @Test
+    void retryAfterACancelIsGoneUntilANewKeyIsUsed() throws Exception {
+        reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
+        mockMvc.perform(delete("/api/reservations/3")).andExpect(status().isNoContent());
+
+        for (int retry = 0; retry < 2; retry++) {
+            reserve(3, "retry-test-a", BODY)
+                    .andExpect(status().isGone())
+                    .andExpect(header().doesNotExist("Location"))
+                    .andExpect(jsonPath("$.message")
+                            .value("Reservation 3 was cancelled. Use a new Idempotency-Key to book again."))
+                    .andExpect(jsonPath("$.fields", aMapWithSize(0)));
+        }
+        mockMvc.perform(get("/api/reservations")).andExpect(jsonPath("$.length()").value(2));
+        reserve(3, "retry-test-b", BODY).andExpect(status().isCreated());
+    }
+
+    @Test
+    void locationOfAReplayStillWorksAfterAChange() throws Exception {
+        reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
+        mockMvc.perform(put("/api/reservations/3").contentType(MediaType.APPLICATION_JSON)
+                .content(BODY.replace("{", "{\"tableId\":3,").replace("19:30", "20:00"))).andExpect(status().isOk());
+
+        String location = reserve(3, "retry-test-a", BODY)
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Idempotency-Replayed", "true"))
+                .andReturn().getResponse().getHeader("Location");
+        mockMvc.perform(get(location)).andExpect(status().isOk()).andExpect(jsonPath("$.time").value("20:00:00"));
+    }
+
+    @Test
     void reservationIsSharedWithTheExistingRoutes() throws Exception {
         reserve(3, "retry-test-a", BODY).andExpect(status().isCreated());
 

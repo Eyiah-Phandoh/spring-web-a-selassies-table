@@ -2,6 +2,7 @@ package com.selassies.table.web;
 
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
+import com.selassies.table.exception.ReservationCancelledException;
 import com.selassies.table.exception.TableTakenException;
 import com.selassies.table.exception.UnprocessableRequestException;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TableTakenException.class)
     public ResponseEntity<ApiError> tableTaken(TableTakenException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(ReservationCancelledException.class)
+    public ResponseEntity<ApiError> cancelled(ReservationCancelledException ex) {
+        return build(HttpStatus.GONE, ex.getMessage(), Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

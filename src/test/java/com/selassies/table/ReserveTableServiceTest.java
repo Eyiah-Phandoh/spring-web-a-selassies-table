@@ -6,6 +6,7 @@ import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.dto.ReserveTableRequest;
 import com.selassies.table.exception.InvalidRequestException;
 import com.selassies.table.exception.NotFoundException;
+import com.selassies.table.exception.ReservationCancelledException;
 import com.selassies.table.exception.TableTakenException;
 import com.selassies.table.exception.UnprocessableRequestException;
 import com.selassies.table.repository.DiningTableRepository;
@@ -119,14 +120,21 @@ class ReserveTableServiceTest {
     }
 
     @Test
-    void retryAfterACancelDoesNotReviveTheReservation() {
-        ReservationResponse original = service.reserve(3L, "key-1", REQUEST).reservation();
-        service.delete(original.id());
+    void retryAfterACancelIsRefusedAndDoesNotReviveTheReservation() {
+        Long id = service.reserve(3L, "key-1", REQUEST).reservation().id();
+        service.delete(id);
 
-        ReserveTableResult retry = service.reserve(3L, "key-1", REQUEST);
-
-        assertThat(retry).isEqualTo(new ReserveTableResult(original, true));
+        assertThatThrownBy(() -> service.reserve(3L, "key-1", REQUEST))
+                .isInstanceOf(ReservationCancelledException.class);
         assertThat(service.list(DAY)).isEmpty();
+        assertThat(service.history(id)).hasSize(2);
+    }
+
+    @Test
+    void cancelledReservationsKeyStillCannotBeReusedForADifferentRequest() {
+        service.delete(service.reserve(3L, "key-1", REQUEST).reservation().id());
+
+        assertKeyRefused(() -> service.reserve(4L, "key-1", REQUEST));
     }
 
     @Test

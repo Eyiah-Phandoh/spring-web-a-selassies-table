@@ -327,8 +327,8 @@ paths:
     post:
       description: "Send one new `Idempotency-Key` per booking and repeat it on every\
         \ retry. A retry within 24 hours gets the original `201` response back and\
-        \ never makes a second reservation, even if the first has since been changed\
-        \ or cancelled."
+        \ never makes a second reservation. If the reservation has since been cancelled,\
+        \ the retry gets `410`."
       operationId: reserve
       parameters:
       - in: path
@@ -379,6 +379,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/TableTaken"
+        "410":
+          $ref: "#/components/responses/Cancelled"
         "422":
           $ref: "#/components/responses/Unprocessable"
       summary: "Reserve a table, safely repeatable"
@@ -386,6 +388,13 @@ paths:
       - table-reservation-controller
 components:
   responses:
+    Cancelled:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: An earlier request with this key made a reservation that has since
+        been cancelled. Use a new key to book again.
     InvalidOrUnreadableRequest:
       content:
         application/json:

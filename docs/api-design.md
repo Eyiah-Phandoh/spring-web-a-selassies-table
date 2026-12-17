@@ -1,6 +1,6 @@
 # API design note: reserve a table
 
-Revision 2, after design review. Wording updated to match what was built.
+Revision 3, after design and implementation reviews.
 
 Adds a reservation route that is safe to retry. Existing endpoints keep their requests,
 success responses and status codes, with one addition: the old `POST` and `PUT` now refuse
@@ -10,7 +10,7 @@ a clash with `409`.
 
 | Method and path | Purpose | Success | Errors |
 | --- | --- | --- | --- |
-| `POST /api/tables/{tableId}/reservations` | Reserve a table | `201` + `Location` | `400`, `404`, `409`, `422` |
+| `POST /api/tables/{tableId}/reservations` | Reserve a table | `201` + `Location` | `400`, `404`, `409`, `410`, `422` |
 | `GET /api/reservations/{id}/history` | Every change to a reservation, even once cancelled | `200` | `400`, `404` |
 | `GET /api/availability?date=&time=&partySize=` | Free tables that fit the party, smallest first | `200` (empty list if none) | `400` |
 
@@ -31,6 +31,7 @@ and `Location` is the existing `/api/reservations/{id}`.
 | `400` | Missing or invalid key or field, malformed JSON, time in the past | Correct the request |
 | `404` | The table does not exist | Choose another table |
 | `409` | The table is taken for an overlapping seating | Choose another table or time |
+| `410` | A retry of a booking that has since been cancelled | Tell the diner; a new booking needs a new key |
 | `422` | The party is larger than the table | Choose a larger table |
 | `422` | The key was already used for a different request | Fix the client: new booking, new key |
 
@@ -49,7 +50,8 @@ on every retry. The server stores the key with the request and the original resp
 | Same key, different request | `422` |
 | Different key, same table and overlapping time | `409` |
 | Same key, after an earlier error | Evaluated afresh: nothing was created, and the slot may now be free |
-| Same key, after the booking was changed or cancelled | The original `201`; a retry does not revive a cancelled booking |
+| Same key, after the booking was changed | The original `201`; its `Location` shows the current booking |
+| Same key, after the booking was cancelled | `410`; nothing is booked, and no cancelled booking is confirmed |
 | Two copies at the same moment | The second waits for the first, then gets the replay |
 
 **The same request** means the same table id from the path, date, time, party size, name and
@@ -143,7 +145,7 @@ waitlist needs none. This contract does not change.
 | --- | --- |
 | Two threads, same key and request | One booking; both get the same `201`, one marked as a replay |
 | Two threads, different keys, one slot | One `201`, one `409` |
-| Retry after a cancel | The original `201`; the booking stays cancelled |
+| Retry after a cancel | `410`; the booking stays cancelled |
 | 19:00 and 21:00 on one table | Both `201` |
 | 23:00, then 23:30 and 00:30 the next day | `201`, then `409` and `409` |
 | Retry after the key expires | `409` while the booking stands |

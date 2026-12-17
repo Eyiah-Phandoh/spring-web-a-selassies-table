@@ -26,8 +26,10 @@ Only the client knows whether a request is a retry or a new booking. The key is 
   a retry gets `409`, not a second booking.
 - **Only successes are remembered.** After a `409` the slot may be freed, so the same request
   deserves a fresh answer.
-- **A replay returns the original response,** even after a cancellation. A late retry must
-  not bring a cancelled booking back.
+- **A replay confirms only a booking that still stands.** After a cancellation it gets `410`:
+  nothing is booked again, and the diner is not sent a confirmation, with a dead `Location`,
+  for a table they no longer have. After a change it gets the original response, whose
+  `Location` shows the current booking.
 - **Keys last 24 hours.** That is far longer than an app keeps retrying, and it stops keys
   piling up for ever.
 
@@ -47,6 +49,7 @@ Each status tells the client to do something different.
 | `400` | The request is wrong in itself, and `fields` says where |
 | `404` | The table does not exist |
 | `409` | The request is fine but the table is taken. Another time or table may work. |
+| `410` | The key's booking was made and then cancelled. `201` would confirm it falsely, and `409` would suggest that someone else has the table. |
 | `422`, party too large | The request is well formed, but this table can never seat the party |
 | `422`, key reused | A bug in the client. It must not look like "table taken", which a diner would act on. |
 
