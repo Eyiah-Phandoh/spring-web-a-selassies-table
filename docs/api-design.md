@@ -3,8 +3,8 @@
 Revision 3, after design and implementation reviews.
 
 Adds a reservation route that is safe to retry. Existing endpoints keep their requests,
-success responses and status codes, with one addition: the old `POST` and `PUT` now refuse
-a clash with `409`.
+success responses and status codes. The old `POST` and `PUT` can also refuse a clash with
+`409`, but only once the restaurant switches that on.
 
 ## Endpoints
 
@@ -126,12 +126,17 @@ table can be taken a moment later. Only the `POST` decides.
 
 | Route | What changes |
 | --- | --- |
-| `POST /api/reservations` | A clash returns `409` instead of a double booking |
-| `PUT /api/reservations/{id}` | Moving onto an occupied slot returns `409`; a booking never clashes with itself |
+| `POST /api/reservations` | Nothing by default. With the setting on, a clash returns `409` instead of a double booking. |
+| `PUT /api/reservations/{id}` | Nothing by default. With the setting on, moving onto an occupied slot returns `409`; a booking never clashes with itself. |
 | `DELETE /api/reservations/{id}` | Same responses; the reservation and its history are kept |
 
-They take no key, so a retried old `POST` gets `409` rather than a replay. The duplicate is
-gone, but only the new route can tell the diner that the first attempt worked. Their other
+The setting is `reservations.refuse-clashes-on-old-routes`. While it is off, every double
+booking made through these routes is logged, and they can still book over a reservation made
+through the new one. The new route never books over anything. The
+[migration plan](design-rationale.md#migration-plan) says when to switch it on.
+
+They take no key, so even with the setting on, a retried old `POST` gets `409` rather than a
+replay. Only the new route can tell the diner that the first attempt worked. Their other
 rules stay as they are, so they still accept an oversized party or a past date.
 
 ## Waitlist
@@ -152,7 +157,8 @@ waitlist needs none. This contract does not change.
 | 23:00, then 23:30 and 00:30 the next day | `201`, then `409` and `409` |
 | Retry after the key expires | `409` while the booking stands |
 | The save fails, then the same key is retried | The retry succeeds |
-| Old `POST` or `PUT` onto an occupied slot | `409`, nothing changed |
+| Old `POST` or `PUT` onto an occupied slot, setting off | Booked as before, and logged |
+| Old `POST` or `PUT` onto an occupied slot, setting on | `409`, nothing changed |
 | Create, change and cancel through the old routes | Three history entries, still readable |
 | Each `400`, `404` and `422` above | The status and the named field |
 

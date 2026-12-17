@@ -63,12 +63,30 @@ the old one still cuts `2.7` to 2, because changing that could break the booking
 ## Keeping the existing endpoints safe
 
 Routes, requests and success responses are unchanged, and `LegacyContractTest` pins the details
-the original tests did not check. There is one deliberate addition: the old `POST` and `PUT`
-return `409` instead of double-booking. Without it the new route's promise would be empty,
-because the old one could still book over it.
+the original tests did not check.
+
+Double-booking is the one behaviour of theirs that the owner wants gone. Refusing it would
+change what the booking app sees, so it is a setting,
+`reservations.refuse-clashes-on-old-routes`, which is off until the app is ready.
+
+**What that costs:** while it is off, the old `POST` and `PUT` can still double-book, even over
+a reservation made through the new route. The new route itself never books over anything.
 
 Old routes keep their looser rules, such as accepting a party larger than the table. The
 booking app may rely on them, and changing them was not asked for.
+
+### Migration plan
+
+1. **Release with the setting off.** The booking app notices nothing.
+2. **Move the app to the new route.** Its retries are then recognised straight away.
+3. **Watch the log.** Each double booking through an old route is a warning with the table,
+   time and reservation ids, and no guest details.
+4. **Sort out any double bookings that remain.** Once the setting is on, editing one of them
+   through the old `PUT` returns `409`.
+5. **Switch the setting on** when the warnings have stopped. Nothing can double-book from then on.
+6. **Retire the old `POST`** once nothing calls it. `GET`, `PUT` and `DELETE` stay.
+
+If step 5 causes trouble, switching the setting off and restarting undoes it.
 
 ## History
 
@@ -110,6 +128,7 @@ a table can be taken a moment later, and only the `POST` decides.
 
 ## Known limits
 
+- **The old routes can double-book until the setting is switched on.** See the migration plan.
 - **Storage is in memory,** as in the starter. A restart loses bookings, history and keys, so
   the owner's "history is never lost" holds only while the app runs. Going live needs a
   database.

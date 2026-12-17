@@ -76,9 +76,9 @@ paths:
       tags:
       - reservation-controller
     post:
-      description: "A retry of a successful request gets `409`, because the first\
-        \ attempt already holds the table. Use `POST /api/tables/{tableId}/reservations`\
-        \ to have retries recognised."
+      description: "A retry can make a second reservation, and a taken table can be\
+        \ double-booked. Use `POST /api/tables/{tableId}/reservations` to prevent\
+        \ both."
       operationId: create_1
       requestBody:
         content:
@@ -104,7 +104,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/TableTaken"
+          $ref: "#/components/responses/TableTakenIfRefused"
       summary: "Make a reservation, without retry protection"
       tags:
       - reservation-controller
@@ -179,7 +179,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/TableTaken"
+          $ref: "#/components/responses/TableTakenIfRefused"
       summary: Change a reservation
       tags:
       - reservation-controller
@@ -423,6 +423,14 @@ components:
             $ref: "#/components/schemas/ApiError"
       description: The table is already reserved for an overlapping seating. Choose
         another table or time.
+    TableTakenIfRefused:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+      description: "The table is already reserved for an overlapping seating. Returned\
+        \ only when `reservations.refuse-clashes-on-old-routes` is on. It is off by\
+        \ default, and the table is then double-booked."
     Unprocessable:
       content:
         application/json:

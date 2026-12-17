@@ -18,6 +18,8 @@ import com.selassies.table.model.ReservationHistoryEntry;
 import com.selassies.table.repository.DiningTableRepository;
 import com.selassies.table.repository.IdempotencyRepository;
 import com.selassies.table.repository.ReservationRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -32,9 +34,12 @@ import java.util.Optional;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 @Service
 public class ReservationService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
 
     private final ReservationRepository reservations;
     private final DiningTableRepository tables;
@@ -75,7 +80,7 @@ public class ReservationService {
     public ReservationResponse create(ReservationRequest request) {
         return locked(() -> {
             requireTable(request.tableId());
-            return toResponse(saveIfFree(toReservation(null, request)));
+            return toResponse(saveFromOldRoute(toReservation(null, request)));
         });
     }
 
@@ -153,7 +158,7 @@ public class ReservationService {
         return locked(() -> {
             find(id);
             requireTable(request.tableId());
-            return toResponse(saveIfFree(toReservation(id, request)));
+            return toResponse(saveFromOldRoute(toReservation(id, request)));
         });
     }
 
@@ -165,24 +170,39 @@ public class ReservationService {
         });
     }
 
-    /** Every new or changed reservation is saved here, whichever route it came from. Call with the lock held. */
+    /** Call with the lock held. */
     private Reservation saveIfFree(Reservation reservation) {
-        requireFree(reservation);
+        if (!isFree(reservation)) {
+            throw new TableTakenException("Table " + reservation.getTableId() + " is already taken at "
+                    + reservation.getTime() + " on " + reservation.getDate());
+        }
         return reservations.save(reservation);
     }
 
-    private void requireFree(Reservation wanted) {
-        if (!isFree(wanted)) {
-            throw new TableTakenException("Table " + wanted.getTableId() + " is already taken at "
-                    + wanted.getTime() + " on " + wanted.getDate());
+    /**
+     * Until the restaurant chooses otherwise, the old routes double-book as they always have. The
+     * warning shows how often that still happens, and so when it is safe to start refusing clashes.
+     */
+    private Reservation saveFromOldRoute(Reservation reservation) {
+        if (properties.refuseClashesOnOldRoutes()) {
+            return saveIfFree(reservation);
         }
+        List<Long> clashes = findClashes(reservation).map(Reservation::getId).toList();
+        Reservation saved = reservations.save(reservation);
+        if (!clashes.isEmpty()) {
+            log.warn("Old route double-booked table {} at {} on {}: reservation {} overlaps {}",
+                    saved.getTableId(), saved.getTime(), saved.getDate(), saved.getId(), clashes);
+        }
+        return saved;
     }
 
-    private boolean isFree(Reservation wanted) {
+    private boolean isFree(Reservation wanted) { return findClashes(wanted).findAny().isEmpty(); }
+
+    private Stream<Reservation> findClashes(Reservation wanted) {
         return reservations.findAll().stream()
                 .filter(other -> other.getTableId().equals(wanted.getTableId()))
                 .filter(other -> !other.getId().equals(wanted.getId()))
-                .noneMatch(other -> overlap(wanted, other));
+                .filter(other -> overlap(wanted, other));
     }
 
     /** All seatings last equally long, so two overlap when they start less than one seating apart. */

@@ -1,6 +1,6 @@
 # Test note
 
-Run everything with `mvn test`. There are 132 tests, including the 13 that came with the
+Run everything with `mvn test`. There are 135 tests, including the 13 that came with the
 starter, which are unchanged.
 
 ## What is covered
@@ -12,7 +12,8 @@ starter, which are unchanged.
 | `ReserveTableApiTest` | The reserve route: `201`, replay, and each `400`, `404`, `409`, `410` and `422` |
 | `ReserveTableServiceTest` | Every retry rule, including expiry, cancellation and a failed save |
 | `ReserveTableRetryHttpTest` | The same request sent twice at once over real HTTP makes one booking |
-| `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and the old routes refusing a clash |
+| `ReservationConflictTest`, `ReservationConflictApiTest` | Overlaps, midnight, and the old routes refusing a clash when the setting is on |
+| `OldRouteDoubleBookingTest` | With the setting off, the old routes book as before and log it, and the new route still refuses |
 | `ReservationHistoryApiTest` | A changed and cancelled booking can be reconstructed |
 | `AvailabilityApiTest` | The list agrees with what can actually be reserved |
 | `IdempotencyKeyCleanupTest` | Expired keys are deleted on schedule |

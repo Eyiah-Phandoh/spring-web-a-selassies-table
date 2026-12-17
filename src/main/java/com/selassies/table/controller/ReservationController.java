@@ -42,13 +42,13 @@ public class ReservationController {
     public ReservationResponse get(@PathVariable Long id) { return service.get(id); }
 
     @Operation(summary = "Make a reservation, without retry protection", description = """
-            A retry of a successful request gets `409`, because the first attempt already holds the table. \
-            Use `POST /api/tables/{tableId}/reservations` to have retries recognised.""")
+            A retry can make a second reservation, and a taken table can be double-booked. \
+            Use `POST /api/tables/{tableId}/reservations` to prevent both.""")
     @ApiResponse(responseCode = "201", description = "Reservation made", useReturnTypeSchema = true,
             headers = @Header(name = "Location", description = "URL of the new resource", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "400", ref = "#/components/responses/InvalidOrUnreadableRequest")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
-    @ApiResponse(responseCode = "409", ref = "#/components/responses/TableTaken")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/TableTakenIfRefused")
     @PostMapping
     public ResponseEntity<ReservationResponse> create(@Valid @RequestBody ReservationRequest request) {
         ReservationResponse created = service.create(request);
@@ -61,7 +61,7 @@ public class ReservationController {
     @ApiResponse(responseCode = "200", description = "The changed reservation", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/InvalidOrUnreadableRequest")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
-    @ApiResponse(responseCode = "409", ref = "#/components/responses/TableTaken")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/TableTakenIfRefused")
     @PutMapping("/{id}")
     public ReservationResponse update(@PathVariable Long id, @Valid @RequestBody ReservationRequest request) {
         return service.update(id, request);

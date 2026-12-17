@@ -149,7 +149,7 @@ class ReservationConflictTest {
         Clock clock = Clock.systemUTC();
         return new ReservationService(new ReservationRepository(clock), new DiningTableRepository(),
                 new IdempotencyRepository(), clock,
-                new ReservationProperties(length, ZoneOffset.UTC, Duration.ofHours(24)));
+                new ReservationProperties(length, ZoneOffset.UTC, Duration.ofHours(24), true));
     }
 
     private static ReservationRequest request(long tableId, LocalDateTime start) {

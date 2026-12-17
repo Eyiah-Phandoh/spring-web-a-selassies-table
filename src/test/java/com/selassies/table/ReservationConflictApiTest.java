@@ -13,8 +13,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// What the booking app sees on the existing routes when a table is taken.
-@SpringBootTest
+// What the booking app sees on the existing routes when a table is taken, once refusing clashes is switched on.
+@SpringBootTest(properties = "reservations.refuse-clashes-on-old-routes=true")
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ReservationConflictApiTest {
