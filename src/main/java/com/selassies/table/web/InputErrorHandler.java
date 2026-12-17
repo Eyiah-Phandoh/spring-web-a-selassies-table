@@ -1,6 +1,8 @@
 package com.selassies.table.web;
 
 import com.selassies.table.web.GlobalExceptionHandler.ApiError;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -27,6 +29,8 @@ import java.util.Map;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class InputErrorHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(InputErrorHandler.class);
+
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<ApiError> missingHeader(MissingRequestHeaderException ex) {
         return badRequest(Map.of(ex.getHeaderName(), "is required"));
@@ -40,9 +44,17 @@ public class InputErrorHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> unreadableBody(HttpMessageNotReadableException ex) {
         if (ex.getCause() instanceof JacksonException cause && !cause.getPath().isEmpty()) {
-            return badRequest(Map.of(cause.getPath().getFirst().getPropertyName(), "has an invalid value"));
+            String field = cause.getPath().getFirst().getPropertyName();
+            logUnreadable(field, cause);
+            return badRequest(Map.of(field, "has an invalid value"));
         }
+        logUnreadable("-", ex.getCause() != null ? ex.getCause() : ex);
         return badRequest(Map.of("body", "is missing or is not valid JSON"));
+    }
+
+    /** Leaves out the parser's message, because it quotes what the client sent. */
+    private static void logUnreadable(String field, Throwable cause) {
+        log.debug("unreadable_body field={} exception={}", field, cause.getClass().getSimpleName());
     }
 
     /** Spring raises this instead of MethodArgumentNotValidException once a header is validated too. */

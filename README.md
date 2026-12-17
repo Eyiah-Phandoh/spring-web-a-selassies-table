@@ -119,6 +119,17 @@ Decide what to do from `code`, because two errors share each of those statuses. 
 The older routes return a shorter body, without `message` and `fields`, when the JSON or an id
 cannot be read. The OpenAPI spec describes both.
 
+## Logs
+
+| Event | Level | When |
+| --- | --- | --- |
+| `request_refused` | info | A `409` or `422`, with its code and reason |
+| `request_failed` | error | An unexpected failure, with the exception type |
+| `unreadable_body` | debug | JSON that could not be read on a new route, with the field at fault |
+
+These lines never contain guest names, phone numbers, idempotency keys or request bodies. To see the
+debug line, set `logging.level.com.selassies.table.web=debug`.
+
 ## Settings
 
 In `src/main/resources/application.properties`:
