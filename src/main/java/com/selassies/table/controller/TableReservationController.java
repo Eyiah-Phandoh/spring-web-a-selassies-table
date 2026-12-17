@@ -4,6 +4,7 @@ import com.selassies.table.dto.ReservationResponse;
 import com.selassies.table.dto.ReserveTableRequest;
 import com.selassies.table.service.ReservationService;
 import com.selassies.table.service.ReserveTableResult;
+import com.selassies.table.web.ReportsInputErrors;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -24,6 +25,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 
 @RestController
+@ReportsInputErrors
 @RequestMapping("/api/tables/{tableId}/reservations")
 public class TableReservationController {
 

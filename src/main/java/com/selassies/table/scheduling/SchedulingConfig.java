@@ -1,4 +1,4 @@
-package com.selassies.table.config;
+package com.selassies.table.scheduling;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;

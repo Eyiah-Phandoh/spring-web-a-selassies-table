@@ -1,4 +1,4 @@
-package com.selassies.table.service;
+package com.selassies.table.scheduling;
 
 import com.selassies.table.repository.IdempotencyRepository;
 import org.springframework.scheduling.annotation.Scheduled;

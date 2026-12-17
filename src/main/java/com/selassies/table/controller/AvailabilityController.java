@@ -2,6 +2,7 @@ package com.selassies.table.controller;
 
 import com.selassies.table.dto.TableResponse;
 import com.selassies.table.service.ReservationService;
+import com.selassies.table.web.ReportsInputErrors;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,6 +19,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 @RestController
+@ReportsInputErrors
 @RequestMapping("/api/availability")
 public class AvailabilityController {
 
