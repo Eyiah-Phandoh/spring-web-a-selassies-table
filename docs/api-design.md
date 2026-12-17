@@ -1,6 +1,6 @@
 # API design note: reserve a table
 
-Revision 4, after design and implementation reviews.
+Revision 4, after Design Check-in (API design review).
 
 Adds a reservation route that is safe to retry. Existing endpoints keep their requests,
 success responses and status codes. The old `POST` and `PUT` can also refuse a clash with
